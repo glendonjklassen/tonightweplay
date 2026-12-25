@@ -1,0 +1,57 @@
+<script lang="ts">
+  import { t } from "../kit/i18n.svelte";
+  import GameCard from "../parts/GameCard.svelte";
+  import TermSelect from "../parts/TermSelect.svelte";
+  import { clearFilter, filtering, shelfFilter } from "../state/filter.svelte";
+  import { session } from "../state/session.svelte";
+
+  const PLAYER_COUNTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const view = $derived(session.read({ op: "shelf", filter: shelfFilter }));
+</script>
+
+<header class="bar">
+  <h1>{t("shelf.title")}</h1>
+  <a class="button primary" href="#/new">{t("shelf.add")}</a>
+</header>
+
+{#if view && view.total === 0}
+  <section class="notice">
+    <h2>{t("shelf.empty.title")}</h2>
+    <p class="faded">{t("shelf.empty.body")}</p>
+    <a class="button primary" href="#/new">{t("shelf.empty.add")}</a>
+  </section>
+{:else if view}
+  <input
+    class="search"
+    type="search"
+    placeholder={t("shelf.search")}
+    aria-label={t("shelf.search")}
+    bind:value={shelfFilter.query}
+  />
+  <div class="filters">
+    <label class="field">
+      <span>{t("filter.players")}</span>
+      <select bind:value={shelfFilter.players}>
+        <option value={0}>{t("filter.any")}</option>
+        {#each PLAYER_COUNTS as n (n)}<option value={n}>{n}</option>{/each}
+      </select>
+    </label>
+    <TermSelect label={t("filter.style")} terms={session.vocab.styles} bind:value={shelfFilter.style} unset={t("filter.any")} />
+    <TermSelect label={t("filter.occasion")} terms={session.vocab.occasions} bind:value={shelfFilter.occasion} unset={t("filter.any")} />
+    <TermSelect label={t("filter.liking")} terms={session.vocab.likings} bind:value={shelfFilter.liking} unset={t("filter.any")} />
+    <TermSelect label={t("filter.status")} terms={session.vocab.statuses} bind:value={shelfFilter.status} unset={t("filter.any")} />
+    <TermSelect label={t("filter.sort")} terms={session.vocab.sorts} bind:value={shelfFilter.sort} />
+  </div>
+  <p class="count faded">
+    {t("shelf.count", { shown: view.rows.length, total: view.total })}
+    {#if filtering()}<button class="link" onclick={clearFilter}>{t("shelf.clear")}</button>{/if}
+  </p>
+  {#if view.rows.length === 0}
+    <p class="faded">{t("shelf.none")}</p>
+  {/if}
+  <ul class="games">
+    {#each view.rows as game (game.id)}
+      <li><GameCard {game} /></li>
+    {/each}
+  </ul>
+{/if}

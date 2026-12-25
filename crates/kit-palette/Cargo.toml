@@ -1,0 +1,7 @@
+[package]
+name = "kit-palette"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+publish = false
+description = "A table of colour themes for an app: named roles, a light and a dark default, retired tokens, and WCAG contrast checks."
