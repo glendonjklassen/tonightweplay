@@ -1,0 +1,319 @@
+use crate::engine::{self, Engine, Fault};
+use crate::i18n::catalogue;
+use crate::model::{GameFields, Shelf, FORMAT};
+use crate::theme::{SURFACE_ROLES, TEXT_ROLES, THEMES};
+use crate::tonight::DAY_MS;
+use crate::view::ORDERS;
+use crate::vocab;
+use crate::wire::{Answer, Ask, Filter, Request, Restored, ShelfView, Tonight};
+
+fn game(name: &str) -> GameFields {
+    GameFields { name: name.to_string(), min_players: 2, max_players: 4, ..GameFields::default() }
+}
+
+fn add(engine: &mut Engine, id: &str, fields: GameFields, now: i64) {
+    engine.handle(Request::SaveGame { id: id.to_string(), fields, now }).expect("the game saves");
+}
+
+fn play(engine: &mut Engine, id: &str, game_id: &str, now: i64) {
+    engine
+        .handle(Request::LogPlay { id: id.to_string(), game_id: game_id.to_string(), now })
+        .expect("the play is logged");
+}
+
+fn shelf(engine: &mut Engine, filter: Filter) -> ShelfView {
+    match engine.handle(Request::Shelf { filter }).expect("the shelf answers") {
+        Answer::Shelf(view) => view,
+        other => panic!("not a shelf: {other:?}"),
+    }
+}
+
+fn tonight(engine: &mut Engine, ask: Ask) -> Tonight {
+    match engine.handle(Request::Tonight { ask }).expect("tonight answers") {
+        Answer::Tonight(found) => found,
+        other => panic!("not tonight: {other:?}"),
+    }
+}
+
+fn export(engine: &mut Engine) -> String {
+    match engine.handle(Request::Export).expect("the shelf exports") {
+        Answer::Exported(out) => out.doc,
+        other => panic!("not an export: {other:?}"),
+    }
+}
+
+fn restore(engine: &mut Engine, doc: String, mode: &str) -> Restored {
+    match engine.handle(Request::Restore { doc, mode: mode.to_string() }).expect("the backup restores") {
+        Answer::Restored(summary) => summary,
+        other => panic!("not a restore: {other:?}"),
+    }
+}
+
+fn names(view: &ShelfView) -> Vec<&str> {
+    view.rows.iter().map(|row| row.fields.name.as_str()).collect()
+}
+
+fn empty() -> Engine {
+    Engine::open(b"").expect("an empty home opens")
+}
+
+#[test]
+fn a_play_is_a_moment_and_is_logged_once() {
+    let mut engine = empty();
+    add(&mut engine, "g", game("Azul"), 1);
+    play(&mut engine, "p", "g", 50);
+    let again = engine.handle(Request::LogPlay { id: "p".to_string(), game_id: "g".to_string(), now: 60 });
+    assert_eq!(again, Err(Fault::BadRequest));
+    let stray = engine.handle(Request::LogPlay { id: "q".to_string(), game_id: "nowhere".to_string(), now: 60 });
+    assert_eq!(stray, Err(Fault::NotFound));
+    engine.handle(Request::DeletePlay { id: "p".to_string(), now: 70 }).expect("the play is removed");
+    assert_eq!(shelf(&mut engine, Filter::default()).rows[0].plays, 0);
+}
+
+#[test]
+fn every_sort_on_offer_has_an_order() {
+    for sort in vocab::SORTS {
+        assert!(ORDERS.iter().any(|order| order.token == *sort), "{sort} has no order");
+    }
+}
+
+#[test]
+fn every_token_on_offer_has_a_label() {
+    for group in vocab::GROUPS {
+        for token in group.tokens {
+            let key = format!("{}.{token}", group.name);
+            assert!(catalogue().has(&key), "{key} is not in the catalogue");
+        }
+    }
+    for theme in THEMES.all {
+        assert!(catalogue().has(&format!("theme.{}", theme.token)), "{} has no name", theme.token);
+    }
+    assert_eq!(vocab::LIKING_TOKENS, vocab::LIKINGS.iter().map(|l| l.token).collect::<Vec<_>>());
+    assert_eq!(engine::vocabulary("en").styles[0].label, "Euro");
+    assert_eq!(vocab::liking_score(""), Some(vocab::UNRATED_SCORE));
+    assert_eq!(vocab::liking_score("dislike"), None);
+}
+
+#[test]
+fn every_language_carries_only_keys_the_source_has() {
+    for language in catalogue().languages() {
+        assert_eq!(catalogue().strays(language.code), Vec::<String>::new(), "{}", language.code);
+    }
+    assert_eq!(engine::catalog("", "en-CA").lang, "en");
+}
+
+#[test]
+fn every_text_role_clears_aa_on_every_surface() {
+    assert_eq!(THEMES.uneven(), Vec::<String>::new());
+    assert_eq!(THEMES.low_contrast(TEXT_ROLES, SURFACE_ROLES, kit_palette::AA), Vec::<String>::new());
+    assert_eq!(THEMES.low_contrast(&["paper"], &["accent", "danger"], kit_palette::AA), Vec::<String>::new());
+    assert_eq!(engine::themes().themes.len(), THEMES.all.len());
+}
+
+#[test]
+fn a_game_is_cleaned_as_it_is_saved() {
+    let mut engine = empty();
+    let fields = GameFields {
+        name: "  Brass:   Birmingham ".to_string(),
+        min_players: 2,
+        max_minutes: 120,
+        best_players: vec![3, 9, 2, 3],
+        subcategories: vec!["Network building".to_string(), " network  building ".to_string(), String::new()],
+        ..GameFields::default()
+    };
+    add(&mut engine, "g1", fields, 10);
+    let view = shelf(&mut engine, Filter::default());
+    let saved = &view.rows[0].fields;
+    assert_eq!(saved.name, "Brass: Birmingham");
+    assert_eq!(saved.status, "owned");
+    assert_eq!((saved.min_players, saved.max_players), (2, 2));
+    assert_eq!((saved.min_minutes, saved.max_minutes), (120, 120));
+    assert_eq!(saved.best_players, vec![2]);
+    assert_eq!(saved.subcategories, vec!["Network building".to_string()]);
+}
+
+#[test]
+fn a_game_that_cannot_be_saved_names_its_field() {
+    let mut engine = empty();
+    let refuse = |engine: &mut Engine, fields: GameFields| {
+        engine.handle(Request::SaveGame { id: "g".to_string(), fields, now: 1 }).expect_err("the save is refused")
+    };
+    assert_eq!(refuse(&mut engine, game("  ")), Fault::Invalid("name"));
+    assert_eq!(refuse(&mut engine, GameFields { min_players: 5, ..game("A") }), Fault::Invalid("players"));
+    assert_eq!(refuse(&mut engine, GameFields { style: "epic".to_string(), ..game("A") }), Fault::Invalid("style"));
+    assert_eq!(refuse(&mut engine, GameFields { weight: 6, ..game("A") }), Fault::Invalid("weight"));
+    assert!(shelf(&mut engine, Filter::default()).rows.is_empty());
+}
+
+#[test]
+fn the_shelf_filters_and_sorts() {
+    let mut engine = empty();
+    add(&mut engine, "a", GameFields { style: "euro".to_string(), liking: "like".to_string(), ..game("Agricola") }, 1);
+    add(&mut engine, "b", GameFields { max_players: 8, liking: "love".to_string(), ..game("Codenames") }, 2);
+    add(
+        &mut engine,
+        "c",
+        GameFields { themes: vec!["Trains".to_string()], plays_before: 4, ..game("Ticket to Ride") },
+        3,
+    );
+    play(&mut engine, "p1", "a", 4);
+    play(&mut engine, "p2", "c", 5);
+
+    assert_eq!(names(&shelf(&mut engine, Filter::default())), ["Agricola", "Codenames", "Ticket to Ride"]);
+    assert_eq!(names(&shelf(&mut engine, Filter { players: 6, ..Filter::default() })), ["Codenames"]);
+    assert_eq!(
+        names(&shelf(&mut engine, Filter { query: "train".to_string(), ..Filter::default() })),
+        ["Ticket to Ride"]
+    );
+    assert_eq!(names(&shelf(&mut engine, Filter { style: "euro".to_string(), ..Filter::default() })), ["Agricola"]);
+    let sorted = |engine: &mut Engine, sort: &str| {
+        shelf(engine, Filter { sort: sort.to_string(), ..Filter::default() })
+            .rows
+            .into_iter()
+            .map(|row| row.fields.name)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(sorted(&mut engine, "liking"), ["Codenames", "Agricola", "Ticket to Ride"]);
+    assert_eq!(sorted(&mut engine, "plays"), ["Ticket to Ride", "Agricola", "Codenames"]);
+    assert_eq!(sorted(&mut engine, "stale"), ["Codenames", "Agricola", "Ticket to Ride"]);
+    assert_eq!(sorted(&mut engine, "added"), ["Ticket to Ride", "Codenames", "Agricola"]);
+
+    let view = shelf(&mut engine, Filter::default());
+    assert_eq!(view.rows[2].plays, 5);
+    assert_eq!(view.rows[2].last_played, 5);
+    assert_eq!(view.themes[0].name, "Trains");
+}
+
+#[test]
+fn tonight_ranks_what_fits() {
+    let mut engine = empty();
+    let filler = GameFields {
+        liking: "like".to_string(),
+        occasions: vec!["filler".to_string()],
+        min_minutes: 20,
+        ..game("Sushi Go")
+    };
+    let main = GameFields {
+        liking: "love".to_string(),
+        occasions: vec!["main".to_string()],
+        min_minutes: 120,
+        best_players: vec![4],
+        ..game("Brass")
+    };
+    add(&mut engine, "f", filler, 1);
+    add(&mut engine, "m", main, 1);
+    add(&mut engine, "d", GameFields { liking: "dislike".to_string(), ..game("Monopoly") }, 1);
+    add(&mut engine, "w", GameFields { status: "wishlist".to_string(), ..game("Ark Nova") }, 1);
+    play(&mut engine, "p1", "m", DAY_MS);
+    play(&mut engine, "p2", "f", 95 * DAY_MS);
+
+    let ask = |players: u8, minutes: u16, occasion: &str| Ask {
+        players,
+        minutes,
+        occasion: occasion.to_string(),
+        now: 100 * DAY_MS,
+    };
+    let open = tonight(&mut engine, ask(4, 0, ""));
+    assert_eq!(open.owned, 3);
+    assert_eq!(open.picks.iter().map(|p| p.game.fields.name.as_str()).collect::<Vec<_>>(), ["Brass", "Sushi Go"]);
+    assert_eq!(open.picks[0].reasons, ["best", "love", "stale"]);
+
+    let short = tonight(&mut engine, ask(4, 45, ""));
+    assert_eq!(short.picks.len(), 1);
+    assert_eq!(short.picks[0].game.fields.name, "Sushi Go");
+
+    let quick = tonight(&mut engine, ask(3, 0, "filler"));
+    assert_eq!(quick.picks[0].game.fields.name, "Sushi Go");
+    assert_eq!(quick.picks[0].reasons, ["occasion", "like"]);
+
+    assert!(tonight(&mut engine, ask(7, 0, "")).picks.is_empty());
+}
+
+#[test]
+fn unknown_keys_survive_a_round_trip() {
+    let doc = format!(
+        r#"{{"format":"{FORMAT}","household":"ours","games":[{{"id":"g1","name":"Azul","rating":9,"edited":5}}],"plays":[{{"id":"p1","gameId":"g1","at":7,"winner":"her"}}]}}"#
+    );
+    let mut engine = Engine::open(doc.as_bytes()).expect("the home opens");
+    add(&mut engine, "g1", game("Azul"), 9);
+    let out: serde_json::Value = serde_json::from_str(&export(&mut engine)).expect("the export is JSON");
+    assert_eq!(out["household"], "ours");
+    assert_eq!(out["games"][0]["rating"], 9);
+    assert_eq!(out["games"][0]["maxPlayers"], 4);
+    assert_eq!(out["plays"][0]["winner"], "her");
+    assert_eq!(out["plays"][0]["at"], 7);
+}
+
+#[test]
+fn a_home_in_another_format_is_not_opened() {
+    assert!(Engine::open(br#"{"format":"tonightweplay-shelf-v9","games":[]}"#).is_err());
+    assert!(Engine::open(b"not json").is_err());
+    assert!(Engine::open(b"  ").is_ok());
+    assert_eq!(Shelf::empty().format, FORMAT);
+}
+
+#[test]
+fn restore_merges_two_shelves() {
+    let mut mine = empty();
+    add(&mut mine, "shared", game("Azul"), 10);
+    add(&mut mine, "mine", game("Cascadia"), 10);
+    add(&mut mine, "gone", game("Risk"), 10);
+    play(&mut mine, "old-play", "gone", 11);
+
+    let mut hers = Engine::open(export(&mut mine).as_bytes()).expect("her copy opens");
+    add(&mut hers, "shared", GameFields { liking: "love".to_string(), ..game("Azul") }, 20);
+    add(&mut hers, "hers", game("Wingspan"), 20);
+    play(&mut hers, "her-play", "shared", 21);
+    hers.handle(Request::DeleteGame { id: "gone".to_string(), now: 22 }).expect("she deletes it");
+
+    add(&mut mine, "mine", GameFields { notes: "Mine is newer".to_string(), ..game("Cascadia") }, 30);
+
+    let summary = restore(&mut mine, export(&mut hers), "merge");
+    assert_eq!((summary.games_added, summary.games_updated, summary.games_removed), (1, 1, 1));
+    assert_eq!((summary.plays_added, summary.plays_removed), (1, 1));
+    let view = shelf(&mut mine, Filter::default());
+    assert_eq!(names(&view), ["Azul", "Cascadia", "Wingspan"]);
+    assert_eq!(view.rows[0].fields.liking, "love");
+    assert_eq!(view.rows[0].plays, 1);
+    assert_eq!(view.rows[1].fields.notes, "Mine is newer");
+
+    let again = restore(&mut mine, export(&mut hers), "merge");
+    assert_eq!((again.games_added, again.games_updated, again.games_removed), (0, 0, 0));
+    assert_eq!(names(&shelf(&mut mine, Filter::default())), ["Azul", "Cascadia", "Wingspan"]);
+}
+
+#[test]
+fn a_deleted_game_stays_deleted_when_an_older_backup_is_restored() {
+    let mut engine = empty();
+    add(&mut engine, "g", game("Risk"), 10);
+    let backup = export(&mut engine);
+    engine.handle(Request::DeleteGame { id: "g".to_string(), now: 20 }).expect("the delete lands");
+    let summary = restore(&mut engine, backup.clone(), "merge");
+    assert_eq!(summary.games, 0);
+
+    let replaced = restore(&mut engine, backup, "replace");
+    assert_eq!(replaced.games, 1);
+}
+
+#[test]
+fn a_backup_that_cannot_be_read_changes_nothing() {
+    let mut engine = empty();
+    add(&mut engine, "g", game("Azul"), 10);
+    for doc in ["", "{", r#"{"format":"something-else"}"#] {
+        let refused = engine.handle(Request::Restore { doc: doc.to_string(), mode: "replace".to_string() });
+        assert_eq!(refused, Err(Fault::Unreadable));
+    }
+    let doc = export(&mut engine);
+    let refused = engine.handle(Request::Restore { doc, mode: "sideways".to_string() });
+    assert_eq!(refused, Err(Fault::BadRequest));
+    assert_eq!(names(&shelf(&mut engine, Filter::default())), ["Azul"]);
+}
+
+#[test]
+fn requests_arrive_as_camel_case_json() {
+    let request: Request =
+        serde_json::from_str(r#"{"op":"logPlay","id":"p","gameId":"g","now":7}"#).expect("the request parses");
+    assert!(matches!(request, Request::LogPlay { ref game_id, .. } if game_id == "g"));
+    let bare: Request = serde_json::from_str(r#"{"op":"shelf","filter":{}}"#).expect("an empty filter parses");
+    assert_eq!(bare, Request::Shelf { filter: Filter::default() });
+}

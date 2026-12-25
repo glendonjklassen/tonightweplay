@@ -1,0 +1,30 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/core",
+    "crates/ffi",
+    "crates/kit-catalogue",
+    "crates/kit-palette",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["Glendon Klassen"]
+rust-version = "1.85"
+publish = false
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ts-rs = { version = "12", default-features = false, features = ["serde-compat", "serde-json-impl", "no-serde-warnings"] }
+
+tonight-core = { path = "crates/core" }
+kit-catalogue = { path = "crates/kit-catalogue" }
+kit-palette = { path = "crates/kit-palette" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+opt-level = "s"

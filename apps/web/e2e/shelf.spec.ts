@@ -1,0 +1,110 @@
+import { expect, test, type Page } from "@playwright/test";
+
+async function addGame(page: Page, name: string, fill: (page: Page) => Promise<void> = async () => {}): Promise<void> {
+  await page.goto("/#/new");
+  await page.getByLabel("Name", { exact: true }).fill(name);
+  await fill(page);
+  await page.getByRole("button", { name: "Save game" }).click();
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+}
+
+test("a game added to the shelf is still there after a reload", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Your shelf is empty" })).toBeVisible();
+  await addGame(page, "Azul", async (form) => {
+    await form.getByLabel("Fewest players").fill("2");
+    await form.getByLabel("Most players").fill("4");
+    await form.getByLabel("Subcategories").fill("Tile drafting");
+    await form.getByRole("button", { name: "We love it" }).click();
+    await form.getByRole("button", { name: "Filler" }).click();
+  });
+  await page.goto("/");
+  await page.reload();
+  const card = page.getByRole("link", { name: /Azul/ });
+  await expect(card).toContainText("2–4 players");
+  await expect(card).toContainText("We love it");
+  await expect(page.getByText("1 of 1 games")).toBeVisible();
+});
+
+test("a game with no name is refused in words", async ({ page }) => {
+  await page.goto("/#/new");
+  await page.getByLabel("Name", { exact: true }).fill("   ");
+  await page.getByRole("button", { name: "Save game" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Enter a name.");
+});
+
+test("a logged play is counted", async ({ page }) => {
+  await addGame(page, "Cascadia");
+  await page.getByRole("button", { name: "Log a play" }).click();
+  await page.getByRole("button", { name: "Log a play" }).click();
+  await expect(page.getByRole("heading", { name: "Plays · 2 plays" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Plays · 2 plays" })).toBeVisible();
+  await page.getByRole("button", { name: /^Remove the play on / }).first().click();
+  await expect(page.getByRole("heading", { name: "Plays · 1 play" })).toBeVisible();
+});
+
+test("tonight offers only what fits", async ({ page }) => {
+  await addGame(page, "Codenames", async (form) => {
+    await form.getByLabel("Fewest players").fill("4");
+    await form.getByLabel("Most players").fill("8");
+  });
+  await addGame(page, "Patchwork", async (form) => {
+    await form.getByLabel("Fewest players").fill("2");
+    await form.getByLabel("Most players").fill("2");
+  });
+  await page.goto("/#/tonight");
+  await expect(page.getByRole("link", { name: /Patchwork/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Codenames/ })).toHaveCount(0);
+  for (let n = 0; n < 3; n++) await page.getByRole("button", { name: "One more player" }).click();
+  await expect(page.getByRole("link", { name: /Codenames/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Patchwork/ })).toHaveCount(0);
+});
+
+test("a theme is kept across a reload", async ({ page }) => {
+  await page.goto("/#/settings");
+  await page.getByRole("button", { name: "Gruvbox", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "gruvbox");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "gruvbox");
+  await expect(page.getByRole("button", { name: "Gruvbox", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("a backup made on one device restores on another", async ({ page, browser, baseURL }, testInfo) => {
+  await addGame(page, "Wingspan");
+  await page.goto("/#/settings");
+  const [saved] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Download backup" }).click(),
+  ]);
+  expect(saved.suggestedFilename()).toMatch(/^tonightweplay-\d{4}-\d{2}-\d{2}\.json$/);
+  const path = testInfo.outputPath("backup.json");
+  await saved.saveAs(path);
+
+  const context = await browser.newContext({ baseURL });
+  const phone = await context.newPage();
+  await phone.goto("/#/settings");
+  await phone.getByLabel("Choose a backup file").setInputFiles(path);
+  await phone.getByRole("button", { name: "Merge into this shelf" }).click();
+  await expect(phone.getByRole("status")).toHaveText("Backup merged: 1 added, 0 updated, 0 removed.");
+  await phone.goto("/#/");
+  await expect(phone.getByRole("link", { name: /Wingspan/ })).toBeVisible();
+  await phone.reload();
+  await expect(phone.getByRole("link", { name: /Wingspan/ })).toBeVisible();
+  await context.close();
+});
+
+test("a file that is not a backup changes nothing", async ({ page }) => {
+  await addGame(page, "Root");
+  await page.goto("/#/settings");
+  await page.getByLabel("Choose a backup file").setInputFiles({
+    name: "notes.json",
+    mimeType: "application/json",
+    buffer: Buffer.from('{"hello":"there"}'),
+  });
+  await page.getByRole("button", { name: "Replace this shelf" }).click();
+  await page.getByRole("button", { name: "Replace", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("That file is not a Tonight We Play backup.");
+  await page.goto("/#/");
+  await expect(page.getByRole("link", { name: /Root/ })).toBeVisible();
+});

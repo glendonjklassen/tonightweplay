@@ -1,0 +1,71 @@
+<script lang="ts">
+  import { t } from "./kit/i18n.svelte";
+  import { router } from "./lib/route.svelte";
+  import { download } from "./lib/backupFile";
+  import { today } from "./lib/format";
+  import { session } from "./state/session.svelte";
+  import GameForm from "./screens/GameForm.svelte";
+  import GameScreen from "./screens/GameScreen.svelte";
+  import SettingsScreen from "./screens/SettingsScreen.svelte";
+  import ShelfScreen from "./screens/ShelfScreen.svelte";
+  import TonightScreen from "./screens/TonightScreen.svelte";
+
+  void session.boot();
+
+  const at = $derived(router.at);
+  const TABS = [
+    { screen: "shelf", href: "#/", label: "nav.shelf" },
+    { screen: "tonight", href: "#/tonight", label: "nav.tonight" },
+    { screen: "settings", href: "#/settings", label: "nav.settings" },
+  ] as const;
+
+  function saveUnreadable(): void {
+    download(new File([session.unreadable], `tonightweplay-unreadable-${today()}.txt`, { type: "text/plain" }));
+  }
+</script>
+
+{#if session.phase === "booting"}
+  <div class="boot" aria-busy="true"></div>
+{:else if session.phase === "failed"}
+  <main class="page">
+    <section class="notice">
+      <h1>{t("boot.failed")}</h1>
+      <p class="faded">{session.problem}</p>
+    </section>
+  </main>
+{:else if session.phase === "unreadable"}
+  <main class="page">
+    <section class="notice">
+      <h1>{t("boot.unreadable.title")}</h1>
+      <div class="actions">
+        <button class="button primary" onclick={saveUnreadable}>{t("boot.unreadable.download")}</button>
+        <button class="button" onclick={() => session.startEmpty()}>{t("boot.unreadable.fresh")}</button>
+      </div>
+    </section>
+  </main>
+{:else}
+  <main class="page">
+    {#if at.screen === "tonight"}
+      <TonightScreen />
+    {:else if at.screen === "settings"}
+      <SettingsScreen />
+    {:else if at.screen === "new"}
+      <GameForm />
+    {:else if at.screen === "edit"}
+      {#key at.id}<GameForm id={at.id} />{/key}
+    {:else if at.screen === "game"}
+      {#key at.id}<GameScreen id={at.id} />{/key}
+    {:else}
+      <ShelfScreen />
+    {/if}
+  </main>
+  <nav class="tabs">
+    {#each TABS as tab (tab.screen)}
+      <a href={tab.href} aria-current={at.screen === tab.screen ? "page" : undefined}>{t(tab.label)}</a>
+    {/each}
+  </nav>
+{/if}
+
+{#if session.toast}
+  <div class="toast" role="status">{session.toast}</div>
+{/if}

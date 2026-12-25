@@ -1,0 +1,41 @@
+export type Ask = { players: number, minutes: number, occasion: string, now: number, };
+
+export type Catalog = { lang: string, rtl: boolean, strings: { [key in string]: string }, languages: Array<WireLanguage>, };
+
+export type Exported = { doc: string, games: number, plays: number, };
+
+export type Facet = { name: string, count: number, };
+
+export type Filter = { query: string, status: string, style: string, liking: string, occasion: string, players: number, sort: string, };
+
+export type GameDetail = { game: WireGame, plays: Array<WirePlay>, };
+
+export type GameFields = { name: string, status: string, minPlayers: number, maxPlayers: number, bestPlayers: Array<number>, minMinutes: number, maxMinutes: number, weight: number, style: string, cooperative: boolean, subcategories: Array<string>, themes: Array<string>, liking: string, occasions: Array<string>, playsBefore: number, notes: string, };
+
+export type Pick = { game: WireGame, score: number, reasons: Array<string>, };
+
+export type Request = { "op": "catalog", chosen: string, device: string, } | { "op": "themes" } | { "op": "theme", choice: string, systemDark: boolean, } | { "op": "vocab", lang: string, } | { "op": "shelf", filter: Filter, } | { "op": "game", id: string, } | { "op": "saveGame", id: string, fields: GameFields, now: number, } | { "op": "deleteGame", id: string, now: number, } | { "op": "logPlay", id: string, gameId: string, now: number, } | { "op": "deletePlay", id: string, now: number, } | { "op": "tonight", ask: Ask, } | { "op": "export" } | { "op": "restore", doc: string, mode: string, };
+
+export type Restored = { gamesAdded: number, gamesUpdated: number, gamesRemoved: number, playsAdded: number, playsUpdated: number, playsRemoved: number, games: number, plays: number, };
+
+export type Saved = { id: string, };
+
+export type ShelfView = { rows: Array<WireGame>, total: number, plays: number, subcategories: Array<Facet>, themes: Array<Facet>, };
+
+export type ThemeList = { system: string, themes: Array<WireTheme>, };
+
+export type Tonight = { picks: Array<Pick>, owned: number, };
+
+export type Vocab = { format: string, statuses: Array<WireTerm>, styles: Array<WireTerm>, likings: Array<WireTerm>, occasions: Array<WireTerm>, sorts: Array<WireTerm>, reasons: Array<WireTerm>, };
+
+export type WireError = { code: string, field: string, };
+
+export type WireGame = { id: string, fields: GameFields, plays: number, lastPlayed: number, added: number, edited: number, };
+
+export type WireLanguage = { code: string, endonym: string, rtl: boolean, };
+
+export type WirePlay = { id: string, gameId: string, at: number, };
+
+export type WireTerm = { token: string, label: string, };
+
+export type WireTheme = { token: string, dark: boolean, colours: { [key in string]: string }, };

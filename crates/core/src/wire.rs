@@ -1,0 +1,222 @@
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+use crate::model::GameFields;
+
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Request {
+    Catalog { chosen: String, device: String },
+    Themes,
+    Theme { choice: String, system_dark: bool },
+    Vocab { lang: String },
+    Shelf { filter: Filter },
+    Game { id: String },
+    SaveGame { id: String, fields: GameFields, now: i64 },
+    DeleteGame { id: String, now: i64 },
+    LogPlay { id: String, game_id: String, now: i64 },
+    DeletePlay { id: String, now: i64 },
+    Tonight { ask: Ask },
+    Export,
+    Restore { doc: String, mode: String },
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase", default)]
+pub struct Filter {
+    pub query: String,
+    pub status: String,
+    pub style: String,
+    pub liking: String,
+    pub occasion: String,
+    pub players: u8,
+    pub sort: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase", default)]
+pub struct Ask {
+    pub players: u8,
+    pub minutes: u16,
+    pub occasion: String,
+    pub now: i64,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct WireLanguage {
+    pub code: String,
+    pub endonym: String,
+    pub rtl: bool,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Catalog {
+    pub lang: String,
+    pub rtl: bool,
+    pub strings: BTreeMap<String, String>,
+    pub languages: Vec<WireLanguage>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct WireTheme {
+    pub token: String,
+    pub dark: bool,
+    pub colours: BTreeMap<String, String>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ThemeList {
+    pub system: String,
+    pub themes: Vec<WireTheme>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct WireTerm {
+    pub token: String,
+    pub label: String,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Vocab {
+    pub format: String,
+    pub statuses: Vec<WireTerm>,
+    pub styles: Vec<WireTerm>,
+    pub likings: Vec<WireTerm>,
+    pub occasions: Vec<WireTerm>,
+    pub sorts: Vec<WireTerm>,
+    pub reasons: Vec<WireTerm>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct WireGame {
+    pub id: String,
+    pub fields: GameFields,
+    pub plays: u32,
+    pub last_played: i64,
+    pub added: i64,
+    pub edited: i64,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct WirePlay {
+    pub id: String,
+    pub game_id: String,
+    pub at: i64,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Facet {
+    pub name: String,
+    pub count: u32,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ShelfView {
+    pub rows: Vec<WireGame>,
+    pub total: u32,
+    pub plays: u32,
+    pub subcategories: Vec<Facet>,
+    pub themes: Vec<Facet>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct GameDetail {
+    pub game: WireGame,
+    pub plays: Vec<WirePlay>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Saved {
+    pub id: String,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Pick {
+    pub game: WireGame,
+    pub score: i32,
+    pub reasons: Vec<String>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Tonight {
+    pub picks: Vec<Pick>,
+    pub owned: u32,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Exported {
+    pub doc: String,
+    pub games: u32,
+    pub plays: u32,
+}
+
+#[derive(Serialize, Clone, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Restored {
+    pub games_added: u32,
+    pub games_updated: u32,
+    pub games_removed: u32,
+    pub plays_added: u32,
+    pub plays_updated: u32,
+    pub plays_removed: u32,
+    pub games: u32,
+    pub plays: u32,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct WireError {
+    pub code: String,
+    pub field: String,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(untagged)]
+pub enum Answer {
+    Catalog(Catalog),
+    Themes(ThemeList),
+    Theme(WireTheme),
+    Vocab(Vocab),
+    Shelf(ShelfView),
+    Game(GameDetail),
+    Saved(Saved),
+    Tonight(Tonight),
+    Exported(Exported),
+    Restored(Restored),
+}

@@ -1,0 +1,119 @@
+name: CI
+
+on:
+  workflow_call:
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - name: Test every crate
+        run: cargo test --locked --workspace
+
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Nothing is tracked against .gitignore
+        run: |
+          tracked="$(git ls-files -i -c --exclude-standard)"
+          if [ -n "$tracked" ]; then
+            echo "::error::These files are tracked but .gitignore says they should not be."
+            echo "$tracked"
+            exit 1
+          fi
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
+        with:
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - name: rustfmt
+        run: cargo fmt --all --check
+      - name: clippy
+        run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+      - name: clippy (wasm32-unknown-unknown, the web engine's target)
+        run: cargo clippy --locked -p tonight-ffi --target wasm32-unknown-unknown -- -D warnings
+
+  bindings:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - name: Regenerate the shell's wire types
+        run: cargo run --locked -p tonight-ffi --features ts --bin tonight-tsgen
+      - name: Fail on wire type drift
+        run: |
+          if ! git diff --quiet -- apps/web/src/engine/wire.generated.ts; then
+            echo "::error::The shell's wire types are out of date. Run:"
+            echo "  cargo run -p tonight-ffi --features ts --bin tonight-tsgen"
+            echo "and commit apps/web/src/engine/wire.generated.ts."
+            git --no-pager diff -- apps/web/src/engine/wire.generated.ts
+            exit 1
+          fi
+
+  advisories:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: taiki-e/install-action@a4d3f3f761dcd95cce1b72cb61cb6d1963438177
+        with:
+          tool: cargo-audit
+      - name: Rust dependencies against RustSec
+        run: cargo audit
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: npm dependencies against the npm advisory database
+        working-directory: apps/web
+        run: npm audit --audit-level=high
+
+  web:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.0-noble@sha256:baed2032d533817f3dbe6425de795788430ba345e819a1201337009ba17c9d07
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Host linker
+        run: command -v cc || (apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev)
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Install web dependencies
+        run: npm ci
+        working-directory: apps/web
+      - name: Build the engine (wasm32-unknown-unknown)
+        run: cargo build --locked -p tonight-ffi --release --target wasm32-unknown-unknown
+      - name: Build the app
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          npm run pack:wasm
+          npm run check
+          npm run build
+        working-directory: apps/web
+      - name: Playwright e2e
+        run: npm run test:e2e
+        working-directory: apps/web

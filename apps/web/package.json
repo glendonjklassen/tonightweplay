@@ -1,0 +1,24 @@
+{
+  "name": "tonightweplay-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "check": "npm run check:rules && svelte-check --tsconfig ./tsconfig.json",
+    "check:rules": "node scripts/no-comments.mjs && node scripts/check-i18n.mjs",
+    "pack:wasm": "node scripts/copy-wasm.mjs",
+    "preview": "vite preview --host 127.0.0.1",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.0",
+    "@sveltejs/vite-plugin-svelte": "^5.0.3",
+    "@types/node": "^22.10.0",
+    "svelte": "^5.20.0",
+    "svelte-check": "^4.1.1",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
+  }
+}
