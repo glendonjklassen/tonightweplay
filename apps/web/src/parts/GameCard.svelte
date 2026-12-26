@@ -7,22 +7,23 @@
   let { game, reasons = [] }: { game: WireGame; reasons?: string[] } = $props();
 
   const fields = $derived(game.fields);
+  const image = $derived(session.images[game.id]);
   const facts = $derived(
     [playersText(fields), minutesText(fields), fields.style && label(session.vocab.styles, fields.style)].filter(Boolean),
   );
   const marks = $derived(
-    reasons.length
-      ? reasons.map((token) => label(session.vocab.reasons, token))
-      : [
-          fields.status !== "owned" && label(session.vocab.statuses, fields.status),
-          fields.forSale && t("game.forSale"),
-          fields.liking && label(session.vocab.likings, fields.liking),
-          ...fields.occasions.map((token) => label(session.vocab.occasions, token)),
-        ].filter((mark): mark is string => !!mark),
+    [
+      fields.status !== "owned" && label(session.vocab.statuses, fields.status),
+      fields.forSale && t("game.forSale"),
+      ...(reasons.length
+        ? reasons.map((token) => label(session.vocab.reasons, token))
+        : [fields.liking && label(session.vocab.likings, fields.liking), ...fields.occasions.map((token) => label(session.vocab.occasions, token))]),
+    ].filter((mark): mark is string => !!mark),
   );
 </script>
 
-<a class="card game" href={`#/game/${encodeURIComponent(game.id)}`}>
+<a class={["card", "game", image && "pictured"]} href={`#/game/${encodeURIComponent(game.id)}`}>
+  {#if image}<img class="game-image" src={image} alt="" loading="lazy" />{/if}
   <span class="game-name">{fields.name}</span>
   <span class="game-plays">{plural("count.plays", game.plays)}</span>
   {#if facts.length}<span class="game-facts">{facts.join(" · ")}</span>{/if}

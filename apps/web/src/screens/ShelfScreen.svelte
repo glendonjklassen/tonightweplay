@@ -6,7 +6,8 @@
   import { session } from "../state/session.svelte";
 
   const PLAYER_COUNTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-  const view = $derived(session.read({ op: "shelf", filter: shelfFilter }));
+  const TIMES = [15, 30, 45, 60, 90, 120, 180];
+  const view = $derived(session.read({ op: "shelf", filter: { ...shelfFilter, now: Date.now() } }));
 </script>
 
 <header class="bar">
@@ -36,16 +37,28 @@
         {#each PLAYER_COUNTS as n (n)}<option value={n}>{n}</option>{/each}
       </select>
     </label>
-    <TermSelect label={t("filter.style")} terms={session.vocab.styles} bind:value={shelfFilter.style} unset={t("filter.any")} />
-    <TermSelect label={t("filter.occasion")} terms={session.vocab.occasions} bind:value={shelfFilter.occasion} unset={t("filter.any")} />
-    <TermSelect label={t("filter.liking")} terms={session.vocab.likings} bind:value={shelfFilter.liking} unset={t("filter.any")} />
-    <TermSelect label={t("filter.status")} terms={session.vocab.statuses} bind:value={shelfFilter.status} unset={t("filter.any")} />
-    <label class="check">
-      <input type="checkbox" bind:checked={shelfFilter.forSale} />
-      <span>{t("filter.forSale")}</span>
+    <label class="field">
+      <span>{t("filter.time")}</span>
+      <select bind:value={shelfFilter.minutes}>
+        <option value={0}>{t("filter.any")}</option>
+        {#each TIMES as n (n)}<option value={n}>{t("filter.minutes", { n })}</option>{/each}
+      </select>
     </label>
+    <TermSelect label={t("filter.occasion")} terms={session.vocab.occasions} bind:value={shelfFilter.occasion} unset={t("filter.any")} />
     <TermSelect label={t("filter.sort")} terms={session.vocab.sorts} bind:value={shelfFilter.sort} />
   </div>
+  <details class="more">
+    <summary>{t("filter.more")}</summary>
+    <div class="filters">
+      <TermSelect label={t("filter.style")} terms={session.vocab.styles} bind:value={shelfFilter.style} unset={t("filter.any")} />
+      <TermSelect label={t("filter.liking")} terms={session.vocab.likings} bind:value={shelfFilter.liking} unset={t("filter.any")} />
+      <TermSelect label={t("filter.status")} terms={session.vocab.statuses} bind:value={shelfFilter.status} unset={t("filter.any")} />
+      <label class="check">
+        <input type="checkbox" bind:checked={shelfFilter.forSale} />
+        <span>{t("filter.forSale")}</span>
+      </label>
+    </div>
+  </details>
   <p class="count faded">
     {t("shelf.count", { shown: view.rows.length, total: view.total })}
     {#if filtering()}<button class="link" onclick={clearFilter}>{t("shelf.clear")}</button>{/if}
@@ -54,8 +67,8 @@
     <p class="faded">{t("shelf.none")}</p>
   {/if}
   <ul class="games">
-    {#each view.rows as game (game.id)}
-      <li><GameCard {game} /></li>
+    {#each view.rows as row (row.game.id)}
+      <li><GameCard game={row.game} reasons={row.reasons} /></li>
     {/each}
   </ul>
 {/if}

@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 pub const FORMAT: &str = "tonightweplay-shelf-v1";
+pub const IMAGE_PREFIX: &str = "data:image/";
 pub const RETIRED_GAME_KEYS: &[&str] = &["themes"];
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
@@ -13,6 +14,7 @@ pub struct GameFields {
     pub min_players: u8,
     pub max_players: u8,
     pub best_players: Vec<u8>,
+    pub bad_players: Vec<u8>,
     pub min_minutes: u16,
     pub max_minutes: u16,
     pub weight: u8,
@@ -36,6 +38,8 @@ pub struct Game {
     pub added: i64,
     #[serde(default)]
     pub edited: i64,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub image: String,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }

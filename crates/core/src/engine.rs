@@ -79,7 +79,12 @@ pub fn clean_game(mut fields: GameFields) -> Result<GameFields, Fault> {
     (fields.min_players, fields.max_players) = pair(fields.min_players, fields.max_players, "players")?;
     (fields.min_minutes, fields.max_minutes) = pair(fields.min_minutes, fields.max_minutes, "minutes")?;
     let (low, high) = (fields.min_players, fields.max_players);
-    fields.best_players.retain(|n| *n > 0 && (high == 0 || (low..=high).contains(n)));
+    let seats = |n: &u8| *n > 0 && (high == 0 || (low..=high).contains(n));
+    fields.bad_players.retain(seats);
+    fields.bad_players.sort_unstable();
+    fields.bad_players.dedup();
+    let bad = fields.bad_players.clone();
+    fields.best_players.retain(|n| seats(n) && !bad.contains(n));
     fields.best_players.sort_unstable();
     fields.best_players.dedup();
     fields.subcategories = clean_tags(fields.subcategories);
@@ -108,7 +113,6 @@ pub fn vocabulary(lang: &str) -> Vocab {
         sorts: terms(lang, "sort", vocab::SORTS),
         reasons: terms(lang, "reason", vocab::REASONS),
         classes: terms(lang, "class", vocab::CLASS_TOKENS),
-        medals: terms(lang, "medal", vocab::MEDAL_TOKENS),
     }
 }
 
@@ -240,6 +244,7 @@ impl Engine {
             Request::Vocab { lang } => Ok(Answer::Vocab(vocabulary(&lang))),
             Request::Shelf { filter } => Ok(Answer::Shelf(view::shelf_view(&self.shelf, &filter))),
             Request::Game { id } => view::game_detail(&self.shelf, &id).map(Answer::Game).ok_or(Fault::NotFound),
+            Request::Images => Ok(Answer::Images(view::images(&self.shelf))),
             Request::SaveGame { id, fields, now } => self.save_game(id, fields, now).map(Answer::Saved),
             Request::DeleteGame { id, now } => self.delete_game(id, now).map(Answer::Saved),
             Request::LogPlay { id, game_id, now } => self.log_play(id, game_id, now).map(Answer::Saved),

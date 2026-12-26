@@ -9,7 +9,21 @@
   const detail = $derived(session.read({ op: "game", id }));
   const fields = $derived(detail?.game.fields);
 
+  const MOST_COUNTS = 12;
+  const counts = $derived.by(() => {
+    if (!fields) return [];
+    const low = fields.minPlayers || fields.maxPlayers;
+    const high = Math.min(fields.maxPlayers || fields.minPlayers, MOST_COUNTS);
+    return low && high >= low ? Array.from({ length: high - low + 1 }, (_, i) => low + i) : [];
+  });
+
   let confirming = $state(false);
+
+  function toggleBad(n: number): void {
+    if (!fields) return;
+    const badPlayers = fields.badPlayers.includes(n) ? fields.badPlayers.filter((kept) => kept !== n) : [...fields.badPlayers, n];
+    session.write({ op: "saveGame", id, fields: { ...fields, badPlayers }, now: Date.now() });
+  }
 
   function logPlay(): void {
     session.write({ op: "logPlay", id: newId(), gameId: id, now: Date.now() });
@@ -26,7 +40,6 @@
     session.say(t("game.deleted"));
     go("/");
   }
-
 </script>
 
 <a class="back" href="#/">‹ {t("game.back")}</a>
@@ -40,6 +53,7 @@
   </header>
 
   <section class="card facts">
+    {#if session.images[id]}<img class="box" src={session.images[id]} alt="" />{/if}
     <p>
       {[
         playersText(fields),
@@ -52,6 +66,14 @@
         .join(" · ")}
     </p>
     {#if fields.bestPlayers.length}<p class="faded">{t("game.best", { counts: fields.bestPlayers.join(", ") })}</p>{/if}
+    {#if counts.length}
+      <fieldset class="chips">
+        <legend>{t("form.bad")}</legend>
+        {#each counts as n (n)}
+          <button type="button" class="chip" aria-pressed={fields.badPlayers.includes(n)} onclick={() => toggleBad(n)}>{n}</button>
+        {/each}
+      </fieldset>
+    {/if}
     <div class="marks">
       {#if fields.status !== "owned"}<span class="mark">{label(session.vocab.statuses, fields.status)}</span>{/if}
       {#if fields.forSale}<span class="mark">{t("game.forSale")}</span>{/if}

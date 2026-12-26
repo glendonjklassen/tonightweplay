@@ -1,6 +1,19 @@
-import type { Ask, Filter } from "../engine/wire.generated";
+import type { Filter } from "../engine/wire.generated";
 
-const NO_FILTER: Filter = { query: "", status: "", style: "", liking: "", occasion: "", players: 0, forSale: false, sort: "name" };
+export const NO_FILTER: Filter = {
+  query: "",
+  status: "",
+  style: "",
+  liking: "",
+  occasion: "",
+  players: 0,
+  minutes: 0,
+  forSale: false,
+  sort: "fit",
+  now: 0,
+};
+
+export const EVERYTHING: Filter = { ...NO_FILTER, sort: "" };
 
 export const shelfFilter = $state<Filter>({ ...NO_FILTER });
 
@@ -11,5 +24,3 @@ export function filtering(): boolean {
 export function clearFilter(): void {
   Object.assign(shelfFilter, NO_FILTER, { sort: shelfFilter.sort });
 }
-
-export const tonightAsk = $state<Ask>({ players: 2, minutes: 0, occasion: "", now: 0 });

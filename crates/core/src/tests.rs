@@ -50,7 +50,7 @@ fn restore(engine: &mut Engine, doc: String, mode: &str) -> Restored {
 }
 
 fn names(view: &ShelfView) -> Vec<&str> {
-    view.rows.iter().map(|row| row.fields.name.as_str()).collect()
+    view.rows.iter().map(|row| row.game.fields.name.as_str()).collect()
 }
 
 fn empty() -> Engine {
@@ -67,7 +67,7 @@ fn a_play_is_a_moment_and_is_logged_once() {
     let stray = engine.handle(Request::LogPlay { id: "q".to_string(), game_id: "nowhere".to_string(), now: 60 });
     assert_eq!(stray, Err(Fault::NotFound));
     engine.handle(Request::DeletePlay { id: "p".to_string(), now: 70 }).expect("the play is removed");
-    assert_eq!(shelf(&mut engine, Filter::default()).rows[0].plays, 0);
+    assert_eq!(shelf(&mut engine, Filter::default()).rows[0].game.plays, 0);
 }
 
 #[test]
@@ -123,7 +123,7 @@ fn a_game_is_cleaned_as_it_is_saved() {
     };
     add(&mut engine, "g1", fields, 10);
     let view = shelf(&mut engine, Filter::default());
-    let saved = &view.rows[0].fields;
+    let saved = &view.rows[0].game.fields;
     assert_eq!(saved.name, "Brass: Birmingham");
     assert_eq!(saved.status, "owned");
     assert_eq!((saved.min_players, saved.max_players), (2, 2));
@@ -177,7 +177,7 @@ fn the_shelf_filters_and_sorts() {
         shelf(engine, Filter { sort: sort.to_string(), ..Filter::default() })
             .rows
             .into_iter()
-            .map(|row| row.fields.name)
+            .map(|row| row.game.fields.name)
             .collect::<Vec<_>>()
     };
     assert_eq!(sorted(&mut engine, "liking"), ["Codenames", "Agricola", "Ticket to Ride"]);
@@ -186,8 +186,8 @@ fn the_shelf_filters_and_sorts() {
     assert_eq!(sorted(&mut engine, "added"), ["Ticket to Ride", "Codenames", "Agricola"]);
 
     let view = shelf(&mut engine, Filter::default());
-    assert_eq!(view.rows[2].plays, 5);
-    assert_eq!(view.rows[2].last_played, 5);
+    assert_eq!(view.rows[2].game.plays, 5);
+    assert_eq!(view.rows[2].game.last_played, 5);
     assert_eq!(view.subcategories[0].name, "Trains");
 }
 
@@ -280,9 +280,9 @@ fn restore_merges_two_shelves() {
     assert_eq!((summary.plays_added, summary.plays_removed), (1, 1));
     let view = shelf(&mut mine, Filter::default());
     assert_eq!(names(&view), ["Azul", "Cascadia", "Wingspan"]);
-    assert_eq!(view.rows[0].fields.liking, "love");
-    assert_eq!(view.rows[0].plays, 1);
-    assert_eq!(view.rows[1].fields.notes, "Mine is newer");
+    assert_eq!(view.rows[0].game.fields.liking, "love");
+    assert_eq!(view.rows[0].game.plays, 1);
+    assert_eq!(view.rows[1].game.fields.notes, "Mine is newer");
 
     let again = restore(&mut mine, export(&mut hers), "merge");
     assert_eq!((again.games_added, again.games_updated, again.games_removed), (0, 0, 0));
@@ -325,7 +325,7 @@ fn requests_arrive_as_camel_case_json() {
     assert_eq!(bare, Request::Shelf { filter: Filter::default() });
 }
 
-type MedalRow = (u8, bool, Vec<(u32, String)>);
+type MedalRow = (u8, bool, Vec<(u32, Vec<String>)>);
 
 #[test]
 fn the_shelf_counts_games_by_class_and_good_player_count() {
@@ -353,23 +353,27 @@ fn the_shelf_counts_games_by_class_and_good_player_count() {
     let rows: Vec<MedalRow> = spread
         .rows
         .into_iter()
-        .map(|r| (r.players, r.more, r.cells.into_iter().map(|c| (c.count, c.medal)).collect()))
+        .map(|r| {
+            (
+                r.players,
+                r.more,
+                r.cells.into_iter().map(|c| (c.count, c.games.into_iter().map(|g| g.name).collect())).collect(),
+            )
+        })
         .collect();
-    let cell = |count: u32, medal: &str| (count, medal.to_string());
+    let cell = |names: &[&str]| (names.len() as u32, names.iter().map(|n| n.to_string()).collect::<Vec<_>>());
     assert_eq!(
         rows,
         [
-            (2, false, vec![cell(3, "silver"), cell(1, "bronze")]),
-            (3, false, vec![cell(0, "none"), cell(2, "bronze")]),
-            (4, false, vec![cell(1, "bronze"), cell(1, "bronze")]),
-            (5, false, vec![cell(0, "none"), cell(0, "none")]),
-            (6, false, vec![cell(0, "none"), cell(0, "none")]),
-            (7, true, vec![cell(1, "bronze"), cell(0, "none")]),
+            (2, false, vec![cell(&["Lost Cities", "Patchwork", "Targi"]), cell(&["Dominion"])]),
+            (3, false, vec![cell(&[]), cell(&["Acquire", "Dominion"])]),
+            (4, false, vec![cell(&["Tsuro"]), cell(&["Acquire"])]),
+            (5, false, vec![cell(&[]), cell(&[])]),
+            (6, false, vec![cell(&[]), cell(&[])]),
+            (7, true, vec![cell(&["Pit"]), cell(&[])]),
         ]
     );
-    assert_eq!((spread.unplaced, spread.untimed, spread.short_minutes), (1, 1, 30));
-    assert_eq!(vocab::medal(5), "gold");
-    assert_eq!(vocab::MEDAL_TOKENS, vocab::MEDALS.iter().map(|m| m.token).collect::<Vec<_>>());
+    assert_eq!((spread.unplaced, spread.untimed, spread.short_minutes, spread.places), (1, 1, 30, 3));
     assert_eq!(vocab::CLASS_TOKENS, vocab::CLASSES.iter().map(|c| c.token).collect::<Vec<_>>());
 }
 
@@ -381,4 +385,62 @@ fn a_retired_game_key_is_dropped_when_a_document_opens() {
     let out = export(&mut engine);
     assert!(!out.contains("themes"), "{out}");
     assert!(out.contains("shelfSpot"), "{out}");
+}
+
+#[test]
+fn a_game_keeps_its_image_and_only_an_embedded_one_is_shown() {
+    let doc = format!(
+        r#"{{"format":"{FORMAT}","games":[{{"id":"a","name":"Azul","image":"data:image/jpeg;base64,AAAA"}},{{"id":"b","name":"Risk","image":"https://example.com/risk.jpg"}},{{"id":"c","name":"Pit"}}]}}"#
+    );
+    let mut engine = Engine::open(doc.as_bytes()).expect("the document opens");
+    add(&mut engine, "a", game("Azul"), 5);
+    let shown = match engine.handle(Request::Images).expect("the images answer") {
+        Answer::Images(found) => found.images,
+        other => panic!("not images: {other:?}"),
+    };
+    assert_eq!(shown.into_iter().collect::<Vec<_>>(), [("a".to_string(), "data:image/jpeg;base64,AAAA".to_string())]);
+    let out = export(&mut engine);
+    assert!(out.contains("data:image/jpeg;base64,AAAA") && out.contains("https://example.com/risk.jpg"), "{out}");
+    assert_eq!(out.matches(r#""image""#).count(), 2, "{out}");
+}
+
+#[test]
+fn the_shelf_ranks_by_fit_and_says_why() {
+    let mut engine = empty();
+    add(&mut engine, "a", GameFields { liking: "like".to_string(), ..game("Azul") }, 1);
+    add(&mut engine, "b", GameFields { liking: "love".to_string(), best_players: vec![4], ..game("Brass") }, 1);
+    add(&mut engine, "c", GameFields { liking: "dislike".to_string(), ..game("Aardvark") }, 1);
+    add(&mut engine, "d", GameFields { min_minutes: 120, max_minutes: 120, ..game("Long") }, 1);
+    let fit =
+        |players: u8, minutes: u16| Filter { sort: "fit".to_string(), players, minutes, now: 5, ..Filter::default() };
+    let view = shelf(&mut engine, fit(4, 0));
+    assert_eq!(names(&view), ["Brass", "Azul", "Long", "Aardvark"]);
+    assert_eq!(view.rows[0].reasons, ["best", "love", "new"]);
+    assert!(view.rows[3].reasons.is_empty());
+    assert_eq!(names(&shelf(&mut engine, fit(4, 60))), ["Brass", "Azul", "Aardvark"]);
+    let by_name = shelf(&mut engine, Filter { players: 4, ..Filter::default() });
+    assert!(by_name.rows.iter().all(|row| row.reasons.is_empty()));
+    assert_eq!(vocab::SORTS, ORDERS.iter().map(|o| o.token).collect::<Vec<_>>());
+}
+
+#[test]
+fn a_count_marked_not_good_is_never_offered() {
+    let mut engine = empty();
+    let fields = GameFields {
+        best_players: vec![2, 3],
+        bad_players: vec![2, 9],
+        occasions: vec!["pair".to_string()],
+        max_minutes: 20,
+        ..game("Codenames")
+    };
+    add(&mut engine, "a", fields, 1);
+    let view = shelf(&mut engine, Filter::default());
+    assert_eq!(view.rows[0].game.fields.bad_players, [2]);
+    assert_eq!(view.rows[0].game.fields.best_players, [3]);
+    assert_eq!(view.spread.rows[0].cells[0].count, 0);
+    assert_eq!(view.spread.rows[1].cells[0].count, 1);
+    assert!(shelf(&mut engine, Filter { players: 2, ..Filter::default() }).rows.is_empty());
+    assert_eq!(shelf(&mut engine, Filter { players: 3, ..Filter::default() }).rows.len(), 1);
+    let ask = Ask { players: 2, minutes: 0, occasion: String::new(), now: 5 };
+    assert!(tonight(&mut engine, ask).picks.is_empty());
 }

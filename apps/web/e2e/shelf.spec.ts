@@ -22,7 +22,7 @@ test("a game added to the shelf is still there after a reload", async ({ page })
   await page.reload();
   const card = page.getByRole("link", { name: /Azul/ });
   await expect(card).toContainText("2–4 players");
-  await expect(card).toContainText("We love it");
+  await expect(card).toContainText("A favourite");
   await expect(page.getByText("1 of 1 games")).toBeVisible();
 });
 
@@ -53,20 +53,37 @@ test("tonight offers only what fits", async ({ page }) => {
     await form.getByLabel("Fewest players").fill("2");
     await form.getByLabel("Most players").fill("2");
   });
-  await page.goto("/#/tonight");
+  await page.goto("/");
+  await page.locator(".filters select").first().selectOption("2");
   await expect(page.getByRole("link", { name: /Patchwork/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Patchwork/ })).toContainText("Never played");
   await expect(page.getByRole("link", { name: /Codenames/ })).toHaveCount(0);
-  for (let n = 0; n < 3; n++) await page.getByRole("button", { name: "One more player" }).click();
+  await page.locator(".filters select").first().selectOption("5");
   await expect(page.getByRole("link", { name: /Codenames/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Patchwork/ })).toHaveCount(0);
 });
 
+test("a count marked not good is no longer offered", async ({ page }) => {
+  await addGame(page, "Codenames", async (form) => {
+    await form.getByLabel("Fewest players").fill("2");
+    await form.getByLabel("Most players").fill("8");
+  });
+  await page.getByRole("group", { name: "Not good with" }).getByRole("button", { name: "2", exact: true }).click();
+  await page.goto("/");
+  await page.locator(".filters select").first().selectOption("2");
+  await expect(page.getByRole("link", { name: /Codenames/ })).toHaveCount(0);
+  await page.locator(".filters select").first().selectOption("3");
+  await expect(page.getByRole("link", { name: /Codenames/ })).toBeVisible();
+});
+
 test("a theme is kept across a reload", async ({ page }) => {
   await page.goto("/#/settings");
+  await page.getByRole("button", { name: "Change theme" }).click();
   await page.getByRole("button", { name: "Gruvbox", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "gruvbox");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "gruvbox");
+  await page.getByRole("button", { name: "Change theme" }).click();
   await expect(page.getByRole("button", { name: "Gruvbox", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
@@ -116,6 +133,7 @@ test("a candidate for sale is marked and can be filtered", async ({ page }) => {
   await addGame(page, "Azul");
   await page.goto("/");
   await expect(page.getByRole("link", { name: /Risk/ })).toContainText("Candidate for sale");
+  await page.getByText("More filters").click();
   await page.getByLabel("Candidates for sale").check();
   await expect(page.getByRole("link", { name: /Risk/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Azul/ })).toHaveCount(0);

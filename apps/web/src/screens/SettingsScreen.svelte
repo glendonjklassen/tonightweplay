@@ -3,17 +3,19 @@
   import { lang, plural, t } from "../kit/i18n.svelte";
   import { backupFile, canShare, download, share } from "../lib/backupFile";
   import { dayText, today } from "../lib/format";
+  import { EVERYTHING } from "../state/filter.svelte";
   import { session, wordFault } from "../state/session.svelte";
 
   const LAST_BACKUP = "tonightweplay:lastBackup";
 
-  const view = $derived(session.read({ op: "shelf", filter: { query: "", status: "", style: "", liking: "", occasion: "", players: 0, forSale: false, sort: "" } }));
+  const view = $derived(session.read({ op: "shelf", filter: EVERYTHING }));
   const sharing = canShare(backupFile("{}", today()));
 
   let lastBackup = $state(localStorage.getItem(LAST_BACKUP) ?? "");
   let picked = $state<{ name: string; doc: string } | null>(null);
   let replacing = $state(false);
   let chooser = $state<HTMLInputElement>();
+  let picker = $state<HTMLDialogElement>();
 
   function swatch(theme: WireTheme): string {
     return Object.entries(theme.colours)
@@ -70,18 +72,28 @@
 
 <section class="card form">
   <h2>{t("settings.theme")}</h2>
-  <div class="themes">
-    <button class="theme" aria-pressed={session.themeChoice === session.themes.system} onclick={() => session.setTheme(session.themes.system)}>
-      <span class="swatch split"></span>
-      <span>{t("theme.system")}</span>
-    </button>
-    {#each session.themes.themes as theme (theme.token)}
-      <button class="theme" aria-pressed={session.themeChoice === theme.token} onclick={() => session.setTheme(theme.token)}>
-        <span class="swatch" style={swatch(theme)}><i></i><i></i><i></i></span>
-        <span>{t(`theme.${theme.token}`)}</span>
-      </button>
-    {/each}
+  <div class="bar">
+    <span>{t(`theme.${session.themeChoice}`)}</span>
+    <button class="button" onclick={() => picker?.showModal()}>{t("settings.theme.change")}</button>
   </div>
+  <dialog class="sheet" bind:this={picker} aria-label={t("settings.theme")}>
+    <header class="bar">
+      <h2>{t("settings.theme")}</h2>
+      <button class="button" onclick={() => picker?.close()}>{t("common.close")}</button>
+    </header>
+    <div class="themes">
+      <button class="theme" aria-pressed={session.themeChoice === session.themes.system} onclick={() => session.setTheme(session.themes.system)}>
+        <span class="swatch split"></span>
+        <span>{t("theme.system")}</span>
+      </button>
+      {#each session.themes.themes as theme (theme.token)}
+        <button class="theme" aria-pressed={session.themeChoice === theme.token} onclick={() => session.setTheme(theme.token)}>
+          <span class="swatch" style={swatch(theme)}><i></i><i></i><i></i></span>
+          <span>{t(`theme.${theme.token}`)}</span>
+        </button>
+      {/each}
+    </div>
+  </dialog>
 
   {#if session.languages.length > 1}
     <label class="field">

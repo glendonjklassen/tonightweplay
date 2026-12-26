@@ -7,6 +7,7 @@
   import NumberField from "../parts/NumberField.svelte";
   import TagInput from "../parts/TagInput.svelte";
   import TermSelect from "../parts/TermSelect.svelte";
+  import { EVERYTHING } from "../state/filter.svelte";
   import { session, wordFault } from "../state/session.svelte";
 
   let { id = "" }: { id?: string } = $props();
@@ -23,6 +24,7 @@
       minPlayers: 0,
       maxPlayers: 0,
       bestPlayers: [],
+      badPlayers: [],
       minMinutes: 0,
       maxMinutes: 0,
       weight: 0,
@@ -40,7 +42,7 @@
   let fields = $state<GameFields>(start());
   let problem = $state("");
 
-  const facets = $derived(session.read({ op: "shelf", filter: { query: "", status: "", style: "", liking: "", occasion: "", players: 0, forSale: false, sort: "" } }));
+  const facets = $derived(session.read({ op: "shelf", filter: EVERYTHING }));
   const counts = $derived.by(() => {
     const low = fields.minPlayers || fields.maxPlayers;
     const high = Math.min(fields.maxPlayers || fields.minPlayers, MOST_COUNTS);
@@ -51,6 +53,10 @@
     fields.bestPlayers = fields.bestPlayers.includes(n)
       ? fields.bestPlayers.filter((kept) => kept !== n)
       : [...fields.bestPlayers, n];
+  }
+
+  function toggleBad(n: number): void {
+    fields.badPlayers = fields.badPlayers.includes(n) ? fields.badPlayers.filter((kept) => kept !== n) : [...fields.badPlayers, n];
   }
 
   function save(event: SubmitEvent): void {
@@ -85,6 +91,14 @@
       <legend>{t("form.best")}</legend>
       {#each counts as n (n)}
         <button type="button" class="chip" aria-pressed={fields.bestPlayers.includes(n)} onclick={() => toggleBest(n)}>
+          {n}
+        </button>
+      {/each}
+    </fieldset>
+    <fieldset class="chips">
+      <legend>{t("form.bad")}</legend>
+      {#each counts as n (n)}
+        <button type="button" class="chip" aria-pressed={fields.badPlayers.includes(n)} onclick={() => toggleBad(n)}>
           {n}
         </button>
       {/each}

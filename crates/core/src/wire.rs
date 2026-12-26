@@ -14,6 +14,7 @@ pub enum Request {
     Vocab { lang: String },
     Shelf { filter: Filter },
     Game { id: String },
+    Images,
     SaveGame { id: String, fields: GameFields, now: i64 },
     DeleteGame { id: String, now: i64 },
     LogPlay { id: String, game_id: String, now: i64 },
@@ -33,8 +34,10 @@ pub struct Filter {
     pub liking: String,
     pub occasion: String,
     pub players: u8,
+    pub minutes: u16,
     pub for_sale: bool,
     pub sort: String,
+    pub now: i64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
@@ -103,7 +106,6 @@ pub struct Vocab {
     pub sorts: Vec<WireTerm>,
     pub reasons: Vec<WireTerm>,
     pub classes: Vec<WireTerm>,
-    pub medals: Vec<WireTerm>,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -138,8 +140,16 @@ pub struct Facet {
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
+pub struct ShelfRow {
+    pub game: WireGame,
+    pub reasons: Vec<String>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
 pub struct ShelfView {
-    pub rows: Vec<WireGame>,
+    pub rows: Vec<ShelfRow>,
     pub total: u32,
     pub plays: u32,
     pub subcategories: Vec<Facet>,
@@ -149,9 +159,17 @@ pub struct ShelfView {
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
+pub struct SpreadGame {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
 pub struct SpreadCell {
     pub count: u32,
-    pub medal: String,
+    pub games: Vec<SpreadGame>,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -171,6 +189,7 @@ pub struct Spread {
     pub unplaced: u32,
     pub untimed: u32,
     pub short_minutes: u16,
+    pub places: u8,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -179,6 +198,13 @@ pub struct Spread {
 pub struct GameDetail {
     pub game: WireGame,
     pub plays: Vec<WirePlay>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Images {
+    pub images: BTreeMap<String, String>,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -245,6 +271,7 @@ pub enum Answer {
     Vocab(Vocab),
     Shelf(ShelfView),
     Game(GameDetail),
+    Images(Images),
     Saved(Saved),
     Tonight(Tonight),
     Exported(Exported),

@@ -4,7 +4,8 @@ Tonight We Play keeps a household's game shelf and answers what to play tonight.
 
 - The shelf holds each game's player counts, playing time, weight, style, subcategories, how much we like it and what occasions it suits.
 - Each play is logged with its date, the number of players and how long it took.
-- Tonight ranks the games that fit the players, the time and the occasion at hand.
+- The shelf ranks the games that fit the players, the time and the occasion at hand, and says why.
+- Gaps shows, for each player count, the places our filler games and main events fill and the ones still empty.
 - A backup is one JSON file. Send it to someone and they restore it on their own device, merged with what they already have.
 
 Everything is stored on the device. There is no account and no server.
