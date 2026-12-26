@@ -38,6 +38,23 @@ test("a logged play is counted", async ({ page }) => {
   await page.getByRole("button", { name: "Log a play" }).click();
   await page.getByRole("button", { name: "Log a play" }).click();
   await expect(page.getByRole("heading", { name: "Plays · 2 plays" })).toBeVisible();
+  await page.waitForFunction(
+    () =>
+      new Promise<boolean>((resolve) => {
+        const opening = indexedDB.open("tonightweplay");
+        opening.onerror = () => resolve(false);
+        opening.onsuccess = () => {
+          const db = opening.result;
+          const reading = db.transaction("home").objectStore("home").get("shelf");
+          reading.onerror = () => resolve(false);
+          reading.onsuccess = () => {
+            db.close();
+            const doc: unknown = reading.result;
+            resolve(typeof doc === "string" && (JSON.parse(doc) as { plays: unknown[] }).plays.length === 2);
+          };
+        };
+      }),
+  );
   await page.reload();
   await expect(page.getByRole("heading", { name: "Plays · 2 plays" })).toBeVisible();
   await page.getByRole("button", { name: /^Remove the play on / }).first().click();
