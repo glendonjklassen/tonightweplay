@@ -71,6 +71,20 @@ Sharing stores a household's shelf in Cloudflare Workers KV. The free plan is en
 
 The worker accepts requests from `https://<owner>.github.io`. If the app is served from somewhere else, set the repository variable `APP_ORIGINS` to its origins, separated by commas. `MOST_SHELVES` in `worker/wrangler.json` sets how many shelves may exist; it is 3.
 
+### Shut it down
+
+Each step below works at once and needs no code change. A device keeps its own copy of the shelf and goes on working; its sharing panel says it could not sync.
+
+- **Stop the whole worker.** In the Cloudflare dashboard, open Workers & Pages, `tonightweplay`, Settings, Domains & Routes, and disable the `workers.dev` route. The stored shelves stay, and enabling the route brings the worker back. From a terminal, `npx wrangler delete` in `worker` removes the worker and also leaves the stored shelves.
+- **Remove one shelf.** `npm run invite -- remove <invite>` deletes the shelf, its images and its code. Use this when a link has leaked.
+- **Stop new shelves only.** `npx wrangler secret delete ADMIN_KEY` in `worker`. Shelves that exist keep syncing, and no invite can be minted or used until a key is set again.
+
+Every push to `main` deploys the worker again, which undoes the first step. To keep it off, delete the `CLOUDFLARE_API_TOKEN` secret of the GitHub repository first; the workflow then skips the worker.
+
+To erase the stored shelves as well, delete the `tonightweplay-shelves` namespace under Storage & Databases, KV. This cannot be undone.
+
+The admin key cannot be read back from Cloudflare. If it is lost, make a new one and run `npx wrangler secret put ADMIN_KEY` again.
+
 ## Reuse the kits
 
 Two crates here know nothing about games and can be installed in another project:
