@@ -7,7 +7,7 @@
 
   const LAST_BACKUP = "tonightweplay:lastBackup";
 
-  const view = $derived(session.read({ op: "shelf", filter: { query: "", status: "", style: "", liking: "", occasion: "", players: 0, sort: "" } }));
+  const view = $derived(session.read({ op: "shelf", filter: { query: "", status: "", style: "", liking: "", occasion: "", players: 0, forSale: false, sort: "" } }));
   const sharing = canShare(backupFile("{}", today()));
 
   let lastBackup = $state(localStorage.getItem(LAST_BACKUP) ?? "");

@@ -1,9 +1,9 @@
 use std::cmp::Ordering;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::model::{Game, GameFields, Play, Shelf};
 use crate::vocab;
-use crate::wire::{Facet, Filter, GameDetail, ShelfView, WireGame, WirePlay};
+use crate::wire::{Facet, Filter, GameDetail, ShelfView, Spread, SpreadCell, SpreadRow, WireGame, WirePlay};
 
 pub struct Tally {
     pub plays: u32,
@@ -45,14 +45,12 @@ fn holds(list: &[String], needle: &str) -> bool {
 
 fn matches(game: &WireGame, filter: &Filter, needle: &str) -> bool {
     let fields = &game.fields;
-    let text = needle.is_empty()
-        || fields.name.to_lowercase().contains(needle)
-        || holds(&fields.subcategories, needle)
-        || holds(&fields.themes, needle);
+    let text = needle.is_empty() || fields.name.to_lowercase().contains(needle) || holds(&fields.subcategories, needle);
     text && (filter.status.is_empty() || fields.status == filter.status)
         && (filter.style.is_empty() || fields.style == filter.style)
         && (filter.liking.is_empty() || fields.liking == filter.liking)
         && (filter.occasion.is_empty() || fields.occasions.contains(&filter.occasion))
+        && (!filter.for_sale || fields.for_sale)
         && fits_players(fields, filter.players)
 }
 
@@ -103,6 +101,59 @@ fn facets<'a>(lists: impl Iterator<Item = &'a Vec<String>>) -> Vec<Facet> {
     out
 }
 
+pub const SPREAD_FIRST: u8 = 2;
+pub const SPREAD_LAST: u8 = 7;
+
+pub fn class_of(fields: &GameFields) -> Option<usize> {
+    let tagged = vocab::CLASSES.iter().position(|class| fields.occasions.iter().any(|o| o == class.occasion));
+    let longest = if fields.max_minutes > 0 { fields.max_minutes } else { fields.min_minutes };
+    tagged.or_else(|| vocab::CLASSES.iter().position(|class| longest > 0 && longest <= class.longest))
+}
+
+pub fn good_counts(fields: &GameFields) -> BTreeSet<u8> {
+    let mut counts: BTreeSet<u8> = fields.best_players.iter().copied().collect();
+    if fields.occasions.iter().any(|o| o == vocab::OCCASION_PAIR) {
+        counts.insert(2);
+    }
+    counts
+}
+
+pub fn spread(shelf: &Shelf) -> Spread {
+    let mut rows: BTreeMap<u8, Vec<u32>> =
+        (SPREAD_FIRST..=SPREAD_LAST).map(|players| (players, vec![0; vocab::CLASSES.len()])).collect();
+    let (mut unplaced, mut untimed) = (0, 0);
+    for game in shelf.games.iter().filter(|g| g.fields.status == vocab::DEFAULT_STATUS) {
+        let counts: BTreeSet<u8> = good_counts(&game.fields).into_iter().map(|n| n.min(SPREAD_LAST)).collect();
+        if counts.is_empty() {
+            unplaced += 1;
+            continue;
+        }
+        let Some(class) = class_of(&game.fields) else {
+            untimed += 1;
+            continue;
+        };
+        for players in counts {
+            rows.entry(players).or_insert_with(|| vec![0; vocab::CLASSES.len()])[class] += 1;
+        }
+    }
+    Spread {
+        rows: rows
+            .into_iter()
+            .map(|(players, counts)| SpreadRow {
+                players,
+                more: players == SPREAD_LAST,
+                cells: counts
+                    .into_iter()
+                    .map(|count| SpreadCell { count, medal: vocab::medal(count).to_string() })
+                    .collect(),
+            })
+            .collect(),
+        unplaced,
+        untimed,
+        short_minutes: vocab::SHORT_MINUTES,
+    }
+}
+
 pub fn shelf_view(shelf: &Shelf, filter: &Filter) -> ShelfView {
     let counts = tallies(shelf);
     let needle = filter.query.trim().to_lowercase();
@@ -119,7 +170,7 @@ pub fn shelf_view(shelf: &Shelf, filter: &Filter) -> ShelfView {
         total: shelf.games.len() as u32,
         plays: shelf.plays.len() as u32,
         subcategories: facets(shelf.games.iter().map(|g| &g.fields.subcategories)),
-        themes: facets(shelf.games.iter().map(|g| &g.fields.themes)),
+        spread: spread(shelf),
     }
 }
 

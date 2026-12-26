@@ -12,7 +12,7 @@ const TOAST_MS = 4000;
 
 const home = openStore<string>("tonightweplay", "home");
 
-const EMPTY_VOCAB: Vocab = { format: "", statuses: [], styles: [], likings: [], occasions: [], sorts: [], reasons: [] };
+const EMPTY_VOCAB: Vocab = { format: "", statuses: [], styles: [], likings: [], occasions: [], sorts: [], reasons: [], classes: [], medals: [] };
 
 type Phase = "booting" | "ready" | "unreadable" | "failed";
 

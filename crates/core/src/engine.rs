@@ -83,7 +83,6 @@ pub fn clean_game(mut fields: GameFields) -> Result<GameFields, Fault> {
     fields.best_players.sort_unstable();
     fields.best_players.dedup();
     fields.subcategories = clean_tags(fields.subcategories);
-    fields.themes = clean_tags(fields.themes);
     fields.notes = fields.notes.trim().to_string();
     Ok(fields)
 }
@@ -108,6 +107,8 @@ pub fn vocabulary(lang: &str) -> Vocab {
         occasions: terms(lang, "occasion", vocab::OCCASIONS),
         sorts: terms(lang, "sort", vocab::SORTS),
         reasons: terms(lang, "reason", vocab::REASONS),
+        classes: terms(lang, "class", vocab::CLASS_TOKENS),
+        medals: terms(lang, "medal", vocab::MEDAL_TOKENS),
     }
 }
 

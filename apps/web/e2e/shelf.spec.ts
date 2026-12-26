@@ -108,3 +108,15 @@ test("a file that is not a backup changes nothing", async ({ page }) => {
   await page.goto("/#/");
   await expect(page.getByRole("link", { name: /Root/ })).toBeVisible();
 });
+
+test("a candidate for sale is marked and can be filtered", async ({ page }) => {
+  await addGame(page, "Risk", async (form) => {
+    await form.getByLabel("Candidate for sale").check();
+  });
+  await addGame(page, "Azul");
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: /Risk/ })).toContainText("Candidate for sale");
+  await page.getByLabel("Candidates for sale").check();
+  await expect(page.getByRole("link", { name: /Risk/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Azul/ })).toHaveCount(0);
+});
