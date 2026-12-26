@@ -140,6 +140,9 @@ that they can move to a repository of their own.
   its own (`core::share`), and sends the result only when it is ahead. The
   worker merges what it is sent into what it holds, so two devices writing at
   once converge on a later sync.
+- A device syncs when the app opens, when it comes back into view, two
+  seconds after a change, and once a minute while it is in view. It never
+  syncs in the background.
 - **A shelf is made only with an invite**, minted with the worker's
   `ADMIN_KEY` secret and used once. The shelf's code, made by the worker, is
   the only key to read and write it. `MOST_SHELVES` in `worker/wrangler.json`

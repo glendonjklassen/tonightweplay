@@ -25,6 +25,8 @@
     if (session.phase === "ready" && session.rev >= 0) share.soon();
   });
 
+  $effect(() => share.watch());
+
   function saveUnreadable(): void {
     download(new File([session.unreadable], `tonightweplay-unreadable-${today()}.txt`, { type: "text/plain" }));
   }
