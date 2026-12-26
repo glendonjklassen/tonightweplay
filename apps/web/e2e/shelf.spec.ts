@@ -68,8 +68,10 @@ test("a count marked not good is no longer offered", async ({ page }) => {
     await form.getByLabel("Fewest players").fill("2");
     await form.getByLabel("Most players").fill("8");
   });
-  await page.getByRole("group", { name: "Not good with" }).getByRole("button", { name: "2", exact: true }).click();
-  await page.goto("/");
+  const ruledOut = page.getByRole("group", { name: "Not good with" }).getByRole("button", { name: "2", exact: true });
+  await ruledOut.click();
+  await expect(ruledOut).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("link", { name: "Back to shelf" }).click();
   await page.locator(".filters select").first().selectOption("2");
   await expect(page.getByRole("link", { name: /Codenames/ })).toHaveCount(0);
   await page.locator(".filters select").first().selectOption("3");
