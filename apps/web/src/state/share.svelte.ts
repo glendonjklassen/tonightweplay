@@ -4,6 +4,7 @@ import { session } from "./session.svelte";
 const BASE = __SHARE_URL__.replace(/\/$/, "");
 const CODE_KEY = "tonightweplay:share";
 const QUIET_MS = 2000;
+const EVERY_MS = 60_000;
 const BATCH = 16;
 
 interface Remote {
@@ -89,6 +90,13 @@ class Share {
     this.#keep("");
     this.problem = "";
     this.syncedAt = 0;
+  }
+
+  watch(): () => void {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void this.sync();
+    }, EVERY_MS);
+    return () => clearInterval(timer);
   }
 
   soon(): void {

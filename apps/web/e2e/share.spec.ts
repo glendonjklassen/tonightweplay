@@ -78,6 +78,25 @@ test("a shelf shared from one device is joined and kept alike on another", async
   await context.close();
 });
 
+test("a change made elsewhere arrives within a minute while the app is open", async ({ page, request }) => {
+  const code = await shelf(request, await invite(request));
+  await page.clock.install();
+  await page.goto(`/#/join/${code}`);
+  await page.getByRole("button", { name: "Join", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Shelf joined");
+  await page.goto("/#/");
+  await page.clock.fastForward(10_000);
+  await page.waitForLoadState("networkidle");
+
+  const sent = await request.put(`${WORKER}/shelves/${code}`, slim({ id: AZUL, name: "Azul", edited: 5 }));
+  expect(sent.status()).toBe(200);
+  await page.clock.fastForward(30_000);
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("link", { name: /Azul/ })).toHaveCount(0);
+  await page.clock.fastForward(31_000);
+  await expect(page.getByRole("link", { name: /Azul/ })).toBeVisible();
+});
+
 test("a shelf is only made with an unused invite, and three at most", async ({ request }) => {
   const stranger = await request.post(`${WORKER}/shelves`, { headers: { Authorization: `Bearer ${"a".repeat(32)}` } });
   expect(stranger.status()).toBe(401);
