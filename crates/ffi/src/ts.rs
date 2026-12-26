@@ -38,6 +38,11 @@ pub fn declarations() -> String {
     seen.visit::<wire::Tonight>();
     seen.visit::<wire::Exported>();
     seen.visit::<wire::Restored>();
+    seen.visit::<wire::QrPicture>();
+    seen.visit::<wire::Tagged>();
+    seen.visit::<wire::Stored>();
+    seen.visit::<wire::SharePlan>();
+    seen.visit::<wire::ShareMerged>();
     seen.visit::<wire::WireError>();
     let mut text = String::new();
     for decl in seen.out.values() {

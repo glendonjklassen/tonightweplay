@@ -6,3 +6,6 @@ playwright-report/
 apps/web/src/engine/tonight_ffi.wasm
 **/*.rs.bk
 private/
+worker/src/tonight_ffi.wasm
+worker/wrangler.deploy.json
+.wrangler/

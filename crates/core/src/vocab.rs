@@ -53,7 +53,11 @@ pub const CLASSES: &[Class] = &[
 pub const CLASS_TOKENS: &[&str] = &["casual", "main"];
 
 pub const SORT_FIT: &str = "fit";
-pub const SORTS: &[&str] = &[SORT_FIT, "name", "liking", "plays", "stale", "added"];
+pub const SORT_RATING: &str = "rating";
+pub const SORTS: &[&str] = &[SORT_RATING, SORT_FIT, "name", "liking", "plays", "stale", "added"];
+
+pub const HIGHEST_RATING: f32 = 10.0;
+pub const RATING_STEPS: f32 = 10.0;
 
 pub const REASON_OCCASION: &str = "occasion";
 pub const REASON_BEST: &str = "best";

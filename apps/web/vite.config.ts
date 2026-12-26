@@ -11,6 +11,7 @@ export default defineConfig({
   define: {
     __BUILD_ID__: JSON.stringify(BUILD_ID),
     __APP_VERSION__: JSON.stringify(VERSION),
+    __SHARE_URL__: JSON.stringify(process.env.SHARE_URL ?? ""),
   },
   plugins: [
     svelte(),

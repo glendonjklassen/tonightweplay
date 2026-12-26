@@ -3,7 +3,7 @@ use serde_json::{Map, Value};
 
 pub const FORMAT: &str = "tonightweplay-shelf-v1";
 pub const IMAGE_PREFIX: &str = "data:image/";
-pub const RETIRED_GAME_KEYS: &[&str] = &["themes"];
+pub const RETIRED_GAME_KEYS: &[&str] = &["themes", "notes"];
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -24,8 +24,8 @@ pub struct GameFields {
     pub liking: String,
     pub occasions: Vec<String>,
     pub plays_before: u32,
-    pub notes: String,
     pub for_sale: bool,
+    pub bgg_rating: f32,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]

@@ -5,6 +5,7 @@
   import { dayText, today } from "../lib/format";
   import { EVERYTHING } from "../state/filter.svelte";
   import { session, wordFault } from "../state/session.svelte";
+  import SharePanel from "../parts/SharePanel.svelte";
 
   const LAST_BACKUP = "tonightweplay:lastBackup";
 
@@ -106,6 +107,8 @@
     </label>
   {/if}
 </section>
+
+<SharePanel />
 
 <section class="card form">
   <h2>{t("backup.title")}</h2>

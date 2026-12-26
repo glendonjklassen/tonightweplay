@@ -1,6 +1,6 @@
 <script lang="ts">
   import { plural, t } from "../kit/i18n.svelte";
-  import { label, minutesText, newId, playersText, stampText } from "../lib/format";
+  import { label, minutesText, newId, playersText, ratingText, stampText } from "../lib/format";
   import { go } from "../lib/route.svelte";
   import { session } from "../state/session.svelte";
 
@@ -61,6 +61,7 @@
         fields.style && label(session.vocab.styles, fields.style),
         fields.cooperative && t("game.cooperative"),
         fields.weight && t("game.weight", { n: fields.weight }),
+        ratingText(fields),
       ]
         .filter(Boolean)
         .join(" · ")}
@@ -83,7 +84,6 @@
     {#if fields.subcategories.length}
       <p><span class="faded">{t("form.subcategories")}:</span> {fields.subcategories.join(", ")}</p>
     {/if}
-    {#if fields.notes}<p class="notes">{fields.notes}</p>{/if}
   </section>
 
   <header class="bar">

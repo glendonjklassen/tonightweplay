@@ -1,11 +1,12 @@
 use crate::engine::{self, Engine, Fault};
 use crate::i18n::catalogue;
 use crate::model::{GameFields, Shelf, FORMAT};
+use crate::share;
 use crate::theme::{SURFACE_ROLES, TEXT_ROLES, THEMES};
 use crate::tonight::DAY_MS;
 use crate::view::ORDERS;
 use crate::vocab;
-use crate::wire::{Answer, Ask, Filter, Request, Restored, ShelfView, Tonight};
+use crate::wire::{Answer, Ask, Filter, Request, Restored, ShareMerged, ShelfView, Stored, Tagged, Tonight};
 
 fn game(name: &str) -> GameFields {
     GameFields { name: name.to_string(), min_players: 2, max_players: 4, ..GameFields::default() }
@@ -142,6 +143,8 @@ fn a_game_that_cannot_be_saved_names_its_field() {
     assert_eq!(refuse(&mut engine, GameFields { min_players: 5, ..game("A") }), Fault::Invalid("players"));
     assert_eq!(refuse(&mut engine, GameFields { style: "epic".to_string(), ..game("A") }), Fault::Invalid("style"));
     assert_eq!(refuse(&mut engine, GameFields { weight: 6, ..game("A") }), Fault::Invalid("weight"));
+    assert_eq!(refuse(&mut engine, GameFields { bgg_rating: 10.1, ..game("A") }), Fault::Invalid("bggRating"));
+    assert_eq!(refuse(&mut engine, GameFields { bgg_rating: -1.0, ..game("A") }), Fault::Invalid("bggRating"));
     assert!(shelf(&mut engine, Filter::default()).rows.is_empty());
 }
 
@@ -273,7 +276,7 @@ fn restore_merges_two_shelves() {
     play(&mut hers, "her-play", "shared", 21);
     hers.handle(Request::DeleteGame { id: "gone".to_string(), now: 22 }).expect("she deletes it");
 
-    add(&mut mine, "mine", GameFields { notes: "Mine is newer".to_string(), ..game("Cascadia") }, 30);
+    add(&mut mine, "mine", GameFields { weight: 3, ..game("Cascadia") }, 30);
 
     let summary = restore(&mut mine, export(&mut hers), "merge");
     assert_eq!((summary.games_added, summary.games_updated, summary.games_removed), (1, 1, 1));
@@ -282,7 +285,7 @@ fn restore_merges_two_shelves() {
     assert_eq!(names(&view), ["Azul", "Cascadia", "Wingspan"]);
     assert_eq!(view.rows[0].game.fields.liking, "love");
     assert_eq!(view.rows[0].game.plays, 1);
-    assert_eq!(view.rows[1].game.fields.notes, "Mine is newer");
+    assert_eq!(view.rows[1].game.fields.weight, 3);
 
     let again = restore(&mut mine, export(&mut hers), "merge");
     assert_eq!((again.games_added, again.games_updated, again.games_removed), (0, 0, 0));
@@ -405,6 +408,20 @@ fn a_game_keeps_its_image_and_only_an_embedded_one_is_shown() {
 }
 
 #[test]
+fn the_shelf_sorts_by_bgg_rating_with_the_unrated_last() {
+    let mut engine = empty();
+    add(&mut engine, "a", GameFields { bgg_rating: 7.74, liking: "love".to_string(), ..game("Azul") }, 1);
+    add(&mut engine, "b", GameFields { bgg_rating: 8.6, ..game("Brass") }, 1);
+    add(&mut engine, "c", game("Aardvark"), 1);
+    add(&mut engine, "d", GameFields { bgg_rating: 7.7, ..game("Agricola") }, 1);
+    let view = shelf(&mut engine, Filter { sort: "rating".to_string(), ..Filter::default() });
+    assert_eq!(names(&view), ["Brass", "Agricola", "Azul", "Aardvark"]);
+    assert!(view.rows.iter().all(|row| row.reasons.is_empty()));
+    assert!(export(&mut engine).contains(r#""bggRating":7.7"#));
+    assert_eq!(vocab::SORTS[0], "rating");
+}
+
+#[test]
 fn the_shelf_ranks_by_fit_and_says_why() {
     let mut engine = empty();
     add(&mut engine, "a", GameFields { liking: "like".to_string(), ..game("Azul") }, 1);
@@ -443,4 +460,142 @@ fn a_count_marked_not_good_is_never_offered() {
     assert_eq!(shelf(&mut engine, Filter { players: 3, ..Filter::default() }).rows.len(), 1);
     let ask = Ask { players: 2, minutes: 0, occasion: String::new(), now: 5 };
     assert!(tonight(&mut engine, ask).picks.is_empty());
+}
+
+const BOX: &str = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==";
+const AZUL: &str = "11111111-1111-4111-8111-111111111111";
+const REEF: &str = "22222222-2222-4222-8222-222222222222";
+
+fn shared(engine: &mut Engine, request: Request) -> Result<Answer, Fault> {
+    engine.handle(request)
+}
+
+fn stored(engine: &mut Engine, stored: &str, incoming: &str) -> Result<Stored, Fault> {
+    let request = Request::ShareStore { stored: stored.to_string(), incoming: incoming.to_string(), now: 100 };
+    match shared(engine, request)? {
+        Answer::Stored(stored) => Ok(stored),
+        other => panic!("not a stored shelf: {other:?}"),
+    }
+}
+
+fn merged(engine: &mut Engine, remote: &str, images: &[(&str, &str)], have: &[String]) -> ShareMerged {
+    let images = images.iter().map(|(tag, image)| (tag.to_string(), image.to_string())).collect();
+    match shared(engine, Request::ShareMerge { remote: remote.to_string(), images, have: have.to_vec() }) {
+        Ok(Answer::ShareMerged(merged)) => merged,
+        other => panic!("the shelf did not merge: {other:?}"),
+    }
+}
+
+fn pictured(id: &str, name: &str, image: &str) -> Engine {
+    let doc = format!(
+        r#"{{"format":"{FORMAT}","games":[{{"id":"{id}","name":"{name}","edited":5,"image":"{image}","rating":9}}],"household":"ours"}}"#
+    );
+    Engine::open(doc.as_bytes()).expect("the shelf opens")
+}
+
+#[test]
+fn a_shelf_is_stored_with_only_what_the_format_names() {
+    let mut worker = empty();
+    let slim = |game: &str| format!(r#"{{"format":"{FORMAT}","games":[{game}],"motd":"hello"}}"#);
+    let kept = stored(
+        &mut worker,
+        "",
+        &slim(&format!(r#"{{"id":"{AZUL}","name":" Azul ","notes":"a long story","colour":"blue","edited":5}}"#)),
+    )
+    .expect("a clean shelf is stored");
+    assert!(kept.changed);
+    assert!(kept.doc.contains(r#""name":"Azul""#));
+    for dropped in ["notes", "a long story", "colour", "motd"] {
+        assert!(!kept.doc.contains(dropped), "{dropped} was stored");
+    }
+    assert!(!stored(&mut worker, &kept.doc, &kept.doc).expect("the same shelf is read").changed);
+
+    let refused = |game: String| stored(&mut empty(), "", &slim(&game)).expect_err("the shelf is refused");
+    assert_eq!(refused(r#"{"id":"azul","name":"Azul"}"#.to_string()), Fault::Invalid("id"));
+    assert_eq!(refused(format!(r#"{{"id":"{AZUL}","name":"{}"}}"#, "a".repeat(81))), Fault::Invalid("name"));
+    assert_eq!(refused(format!(r#"{{"id":"{AZUL}","name":"A\u0000zul"}}"#)), Fault::Invalid("name"));
+    assert_eq!(refused(format!(r#"{{"id":"{AZUL}","name":"Azul","style":"epic"}}"#)), Fault::Invalid("style"));
+    assert_eq!(refused(format!(r#"{{"id":"{AZUL}","name":"Azul","image":"{BOX}"}}"#)), Fault::Invalid("image"));
+    assert_eq!(
+        refused(format!(r#"{{"id":"{AZUL}","name":"Azul","subcategories":["{}"]}}"#, "b".repeat(41))),
+        Fault::Invalid("subcategories")
+    );
+    assert_eq!(stored(&mut empty(), "", r#"{"format":"other"}"#).expect_err("another format"), Fault::Unreadable);
+    let ahead = 100 + share::CLOCK_SLACK_MS + 1;
+    assert_eq!(refused(format!(r#"{{"id":"{AZUL}","name":"Azul","edited":{ahead}}}"#)), Fault::Invalid("stamp"));
+    let buried = format!(r#"{{"format":"{FORMAT}","tombstones":[{{"id":"{AZUL}","deleted":{ahead}}}]}}"#);
+    assert_eq!(stored(&mut empty(), "", &buried).expect_err("a stone from the future"), Fault::Invalid("stamp"));
+
+    let many = |from: usize| {
+        let games: Vec<String> = (from..from + share::MOST_GAMES)
+            .map(|n| format!(r#"{{"id":"00000000-0000-4000-8000-{n:012}","name":"Game {n}"}}"#))
+            .collect();
+        format!(r#"{{"format":"{FORMAT}","games":[{}]}}"#, games.join(","))
+    };
+    let full = stored(&mut empty(), "", &many(0)).expect("a full shelf is stored");
+    assert_eq!(stored(&mut empty(), &full.doc, &many(1)).expect_err("one game too many"), Fault::Invalid("size"));
+}
+
+#[test]
+fn only_a_small_real_image_is_tagged() {
+    let tag = |image: &str| shared(&mut empty(), Request::ShareImage { image: image.to_string() });
+    assert_eq!(tag(BOX), Ok(Answer::Tagged(Tagged { tag: share::image_tag(BOX) })));
+    assert!(share::is_tag(&share::image_tag(BOX)));
+    assert_eq!(tag("data:text/plain;base64,aGVsbG8="), Err(Fault::Invalid("image")));
+    assert_eq!(tag("data:image/jpeg;base64,aGVsbG8="), Err(Fault::Invalid("image")));
+    assert_eq!(tag("data:image/jpeg;base64,/9j/ hello there"), Err(Fault::Invalid("image")));
+    let large = format!("{BOX}{}", "A".repeat(share::LARGEST_IMAGE));
+    assert_eq!(tag(&large), Err(Fault::Invalid("image")));
+}
+
+#[test]
+fn two_devices_sharing_a_shelf_end_up_alike() {
+    let mut worker = empty();
+    let mut mine = pictured(AZUL, "Azul", BOX);
+    let mut hers = empty();
+    add(&mut hers, REEF, game("Reef"), 7);
+
+    let first = merged(&mut mine, &format!(r#"{{"format":"{FORMAT}"}}"#), &[], &[]);
+    assert!(first.ahead && !first.changed);
+    assert_eq!(first.upload.len(), 1);
+    assert!(!first.doc.contains(BOX) && !first.doc.contains("household") && !first.doc.contains("rating"));
+    let tag = first.upload[0].tag.clone();
+    let kept = stored(&mut worker, "", &first.doc).expect("my shelf is stored");
+    assert_eq!(kept.tags, std::slice::from_ref(&tag));
+
+    let plan = match shared(&mut hers, Request::SharePlan { remote: kept.doc.clone() }) {
+        Ok(Answer::SharePlan(plan)) => plan,
+        other => panic!("no plan: {other:?}"),
+    };
+    assert_eq!(plan.fetch, std::slice::from_ref(&tag));
+    let missing = shared(
+        &mut hers,
+        Request::ShareMerge { remote: kept.doc.clone(), images: Default::default(), have: vec![tag.clone()] },
+    );
+    assert_eq!(missing, Err(Fault::Invalid("image")));
+    let second = merged(&mut hers, &kept.doc, &[(&tag, BOX)], std::slice::from_ref(&tag));
+    assert!(second.changed && second.ahead && second.upload.is_empty());
+    assert!(export(&mut hers).contains(BOX));
+    let both = stored(&mut worker, &kept.doc, &second.doc).expect("her shelf is stored");
+    assert!(both.changed);
+
+    let third = merged(&mut mine, &both.doc, &[], std::slice::from_ref(&tag));
+    assert!(third.changed && !third.ahead);
+    assert_eq!(names(&shelf(&mut mine, Filter::default())), ["Azul", "Reef"]);
+    assert!(export(&mut mine).contains(BOX) && export(&mut mine).contains("household"));
+    let settled = merged(&mut hers, &both.doc, &[], std::slice::from_ref(&tag));
+    assert!(!settled.changed && !settled.ahead);
+}
+
+#[test]
+fn a_link_is_drawn_as_a_qr_code() {
+    let draw = |text: &str| share::qr(text);
+    let short = draw("https://example.org/#/join/abc").expect("a link is drawn");
+    let long = draw(&format!("https://example.org/#/join/{}", "a".repeat(200))).expect("a long link is drawn");
+    assert_eq!((short.size - 21) % 4, 0);
+    assert!(long.size > short.size);
+    assert!(short.path.starts_with("M0 0h1v1h-1z"));
+    assert_eq!(short.quiet, share::QR_QUIET);
+    assert_ne!(short.path, draw("https://example.org/#/join/abd").expect("another link is drawn").path);
+    assert_eq!(draw(&"a".repeat(5000)).expect_err("too long to draw"), Fault::Invalid("text"));
 }

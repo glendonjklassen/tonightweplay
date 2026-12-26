@@ -10,17 +10,23 @@ export type Filter = { query: string, status: string, style: string, liking: str
 
 export type GameDetail = { game: WireGame, plays: Array<WirePlay>, };
 
-export type GameFields = { name: string, status: string, minPlayers: number, maxPlayers: number, bestPlayers: Array<number>, badPlayers: Array<number>, minMinutes: number, maxMinutes: number, weight: number, style: string, cooperative: boolean, subcategories: Array<string>, liking: string, occasions: Array<string>, playsBefore: number, notes: string, forSale: boolean, };
+export type GameFields = { name: string, status: string, minPlayers: number, maxPlayers: number, bestPlayers: Array<number>, badPlayers: Array<number>, minMinutes: number, maxMinutes: number, weight: number, style: string, cooperative: boolean, subcategories: Array<string>, liking: string, occasions: Array<string>, playsBefore: number, forSale: boolean, bggRating: number, };
 
 export type Images = { images: { [key in string]: string }, };
 
 export type Pick = { game: WireGame, score: number, reasons: Array<string>, };
 
-export type Request = { "op": "catalog", chosen: string, device: string, } | { "op": "themes" } | { "op": "theme", choice: string, systemDark: boolean, } | { "op": "vocab", lang: string, } | { "op": "shelf", filter: Filter, } | { "op": "game", id: string, } | { "op": "images" } | { "op": "saveGame", id: string, fields: GameFields, now: number, } | { "op": "deleteGame", id: string, now: number, } | { "op": "logPlay", id: string, gameId: string, now: number, } | { "op": "deletePlay", id: string, now: number, } | { "op": "tonight", ask: Ask, } | { "op": "export" } | { "op": "restore", doc: string, mode: string, };
+export type QrPicture = { size: number, quiet: number, path: string, };
+
+export type Request = { "op": "catalog", chosen: string, device: string, } | { "op": "themes" } | { "op": "theme", choice: string, systemDark: boolean, } | { "op": "vocab", lang: string, } | { "op": "shelf", filter: Filter, } | { "op": "game", id: string, } | { "op": "images" } | { "op": "saveGame", id: string, fields: GameFields, now: number, } | { "op": "deleteGame", id: string, now: number, } | { "op": "logPlay", id: string, gameId: string, now: number, } | { "op": "deletePlay", id: string, now: number, } | { "op": "tonight", ask: Ask, } | { "op": "export" } | { "op": "restore", doc: string, mode: string, } | { "op": "qrCode", text: string, } | { "op": "shareImage", image: string, } | { "op": "shareStore", stored: string, incoming: string, now: number, } | { "op": "sharePlan", remote: string, } | { "op": "shareMerge", remote: string, images: { [key in string]: string }, have: Array<string>, };
 
 export type Restored = { gamesAdded: number, gamesUpdated: number, gamesRemoved: number, playsAdded: number, playsUpdated: number, playsRemoved: number, games: number, plays: number, };
 
 export type Saved = { id: string, };
+
+export type ShareMerged = { changed: boolean, ahead: boolean, doc: string, upload: Array<TaggedImage>, };
+
+export type SharePlan = { fetch: Array<string>, };
 
 export type ShelfRow = { game: WireGame, reasons: Array<string>, };
 
@@ -33,6 +39,12 @@ export type SpreadCell = { count: number, games: Array<SpreadGame>, };
 export type SpreadGame = { id: string, name: string, };
 
 export type SpreadRow = { players: number, more: boolean, cells: Array<SpreadCell>, };
+
+export type Stored = { doc: string, changed: boolean, tags: Array<string>, };
+
+export type Tagged = { tag: string, };
+
+export type TaggedImage = { tag: string, image: string, };
 
 export type ThemeList = { system: string, themes: Array<WireTheme>, };
 

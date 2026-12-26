@@ -17,10 +17,18 @@ export default defineConfig({
       },
     },
   ],
-  webServer: {
-    command: "npm run preview -- --port 4317 --strictPort",
-    url: "http://localhost:4317",
-    reuseExistingServer: !process.env.CI,
-    timeout: 30_000,
-  },
+  webServer: [
+    {
+      command: "npm run preview -- --port 4317 --strictPort",
+      url: "http://localhost:4317",
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+    },
+    {
+      command: "npm --prefix ../../worker run dev",
+      url: "http://127.0.0.1:8787/invites",
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+  ],
 });

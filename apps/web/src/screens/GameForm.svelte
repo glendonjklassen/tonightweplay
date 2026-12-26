@@ -34,8 +34,8 @@
       liking: "",
       occasions: [],
       playsBefore: 0,
-      notes: "",
       forSale: false,
+      bggRating: 0,
     };
   }
 
@@ -141,10 +141,7 @@
     <NumberField label={t("form.playsBefore")} bind:value={fields.playsBefore} max={99999} />
   </div>
 
-  <label class="field">
-    <span>{t("form.notes")}</span>
-    <textarea rows="3" bind:value={fields.notes}></textarea>
-  </label>
+  <NumberField label={t("form.bggRating")} bind:value={fields.bggRating} max={10} step={0.1} />
 
   <label class="check">
     <input type="checkbox" bind:checked={fields.forSale} />

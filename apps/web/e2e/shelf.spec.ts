@@ -22,7 +22,7 @@ test("a game added to the shelf is still there after a reload", async ({ page })
   await page.reload();
   const card = page.getByRole("link", { name: /Azul/ });
   await expect(card).toContainText("2–4 players");
-  await expect(card).toContainText("A favourite");
+  await expect(card).toContainText("We love it");
   await expect(page.getByText("1 of 1 games")).toBeVisible();
 });
 
@@ -54,6 +54,7 @@ test("tonight offers only what fits", async ({ page }) => {
     await form.getByLabel("Most players").fill("2");
   });
   await page.goto("/");
+  await page.getByLabel("Sort").selectOption("fit");
   await page.locator(".filters select").first().selectOption("2");
   await expect(page.getByRole("link", { name: /Patchwork/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Patchwork/ })).toContainText("Never played");
@@ -61,6 +62,23 @@ test("tonight offers only what fits", async ({ page }) => {
   await page.locator(".filters select").first().selectOption("5");
   await expect(page.getByRole("link", { name: /Codenames/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Patchwork/ })).toHaveCount(0);
+});
+
+test("the shelf opens sorted by BGG rating", async ({ page }) => {
+  await addGame(page, "Azul", async (form) => {
+    await form.getByLabel("BGG rating (0 to 10)").fill("7.7");
+  });
+  await addGame(page, "Brass", async (form) => {
+    await form.getByLabel("BGG rating (0 to 10)").fill("8.6");
+  });
+  await addGame(page, "Aardvark");
+  await page.goto("/");
+  const cards = page.locator(".games a");
+  await expect(cards).toHaveCount(3);
+  await expect(cards.nth(0)).toContainText("Brass");
+  await expect(cards.nth(0)).toContainText("BGG 8.6");
+  await expect(cards.nth(1)).toContainText("Azul");
+  await expect(cards.nth(2)).toContainText("Aardvark");
 });
 
 test("a count marked not good is no longer offered", async ({ page }) => {

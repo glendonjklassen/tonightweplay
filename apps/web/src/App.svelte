@@ -4,9 +4,11 @@
   import { download } from "./lib/backupFile";
   import { today } from "./lib/format";
   import { session } from "./state/session.svelte";
+  import { share } from "./state/share.svelte";
   import GameForm from "./screens/GameForm.svelte";
   import GameScreen from "./screens/GameScreen.svelte";
   import GapsScreen from "./screens/GapsScreen.svelte";
+  import JoinScreen from "./screens/JoinScreen.svelte";
   import SettingsScreen from "./screens/SettingsScreen.svelte";
   import ShelfScreen from "./screens/ShelfScreen.svelte";
 
@@ -19,10 +21,16 @@
     { screen: "settings", href: "#/settings", label: "nav.settings" },
   ] as const;
 
+  $effect(() => {
+    if (session.phase === "ready" && session.rev >= 0) share.soon();
+  });
+
   function saveUnreadable(): void {
     download(new File([session.unreadable], `tonightweplay-unreadable-${today()}.txt`, { type: "text/plain" }));
   }
 </script>
+
+<svelte:document onvisibilitychange={() => document.visibilityState === "visible" && share.soon()} />
 
 {#if session.phase === "booting"}
   <div class="boot" aria-busy="true"></div>
@@ -53,6 +61,8 @@
       <GameForm />
     {:else if at.screen === "edit"}
       {#key at.id}<GameForm id={at.id} />{/key}
+    {:else if at.screen === "join"}
+      {#key at.id}<JoinScreen code={at.id} />{/key}
     {:else if at.screen === "game"}
       {#key at.id}<GameScreen id={at.id} />{/key}
     {:else}

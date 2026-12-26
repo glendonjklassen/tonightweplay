@@ -9,7 +9,7 @@ export const NO_FILTER: Filter = {
   players: 0,
   minutes: 0,
   forSale: false,
-  sort: "fit",
+  sort: "rating",
   now: 0,
 };
 

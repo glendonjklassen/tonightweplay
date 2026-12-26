@@ -85,12 +85,17 @@ fn by_added(a: &WireGame, b: &WireGame) -> Ordering {
     b.added.cmp(&a.added).then_with(|| by_name(a, b))
 }
 
+fn by_rating(a: &WireGame, b: &WireGame) -> Ordering {
+    b.fields.bgg_rating.total_cmp(&a.fields.bgg_rating).then_with(|| by_name(a, b))
+}
+
 pub struct Order {
     pub token: &'static str,
     pub compare: fn(&WireGame, &WireGame) -> Ordering,
 }
 
 pub const ORDERS: &[Order] = &[
+    Order { token: vocab::SORT_RATING, compare: by_rating },
     Order { token: vocab::SORT_FIT, compare: by_name },
     Order { token: "name", compare: by_name },
     Order { token: "liking", compare: by_liking },

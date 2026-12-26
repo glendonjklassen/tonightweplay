@@ -22,6 +22,11 @@ pub enum Request {
     Tonight { ask: Ask },
     Export,
     Restore { doc: String, mode: String },
+    QrCode { text: String },
+    ShareImage { image: String },
+    ShareStore { stored: String, incoming: String, now: i64 },
+    SharePlan { remote: String },
+    ShareMerge { remote: String, images: BTreeMap<String, String>, have: Vec<String> },
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
@@ -257,6 +262,56 @@ pub struct Restored {
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
+pub struct QrPicture {
+    pub size: u32,
+    pub quiet: u32,
+    pub path: String,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Tagged {
+    pub tag: String,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct TaggedImage {
+    pub tag: String,
+    pub image: String,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Stored {
+    pub doc: String,
+    pub changed: bool,
+    pub tags: Vec<String>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct SharePlan {
+    pub fetch: Vec<String>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ShareMerged {
+    pub changed: bool,
+    pub ahead: bool,
+    pub doc: String,
+    pub upload: Vec<TaggedImage>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
 pub struct WireError {
     pub code: String,
     pub field: String,
@@ -276,4 +331,9 @@ pub enum Answer {
     Tonight(Tonight),
     Exported(Exported),
     Restored(Restored),
+    QrPicture(QrPicture),
+    Tagged(Tagged),
+    Stored(Stored),
+    SharePlan(SharePlan),
+    ShareMerged(ShareMerged),
 }

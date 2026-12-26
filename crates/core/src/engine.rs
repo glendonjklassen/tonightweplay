@@ -3,12 +3,14 @@ use kit_palette::{Theme, SYSTEM};
 use crate::i18n::catalogue;
 use crate::merge;
 use crate::model::{Game, GameFields, Play, Shelf, Tombstone, FORMAT};
+use crate::share;
 use crate::theme::THEMES;
 use crate::tonight;
 use crate::view;
 use crate::vocab;
 use crate::wire::{
-    Answer, Catalog, Exported, Request, Restored, Saved, ThemeList, Vocab, WireError, WireLanguage, WireTerm, WireTheme,
+    Answer, Catalog, Exported, Request, Restored, Saved, Tagged, ThemeList, Vocab, WireError, WireLanguage, WireTerm,
+    WireTheme,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -76,6 +78,10 @@ pub fn clean_game(mut fields: GameFields) -> Result<GameFields, Fault> {
     if fields.weight > 5 {
         return Err(Fault::Invalid("weight"));
     }
+    if !(0.0..=vocab::HIGHEST_RATING).contains(&fields.bgg_rating) {
+        return Err(Fault::Invalid("bggRating"));
+    }
+    fields.bgg_rating = (fields.bgg_rating * vocab::RATING_STEPS).round() / vocab::RATING_STEPS;
     (fields.min_players, fields.max_players) = pair(fields.min_players, fields.max_players, "players")?;
     (fields.min_minutes, fields.max_minutes) = pair(fields.min_minutes, fields.max_minutes, "minutes")?;
     let (low, high) = (fields.min_players, fields.max_players);
@@ -88,7 +94,6 @@ pub fn clean_game(mut fields: GameFields) -> Result<GameFields, Fault> {
     fields.best_players.sort_unstable();
     fields.best_players.dedup();
     fields.subcategories = clean_tags(fields.subcategories);
-    fields.notes = fields.notes.trim().to_string();
     Ok(fields)
 }
 
@@ -252,6 +257,13 @@ impl Engine {
             Request::Tonight { ask } => Ok(Answer::Tonight(tonight::picks(&self.shelf, &ask))),
             Request::Export => self.export().map(Answer::Exported),
             Request::Restore { doc, mode } => self.restore(&doc, &mode).map(Answer::Restored),
+            Request::QrCode { text } => share::qr(&text).map(Answer::QrPicture),
+            Request::ShareImage { image } => share::tagged(&image).map(|tag| Answer::Tagged(Tagged { tag })),
+            Request::ShareStore { stored, incoming, now } => share::store(&stored, &incoming, now).map(Answer::Stored),
+            Request::SharePlan { remote } => share::plan(&self.shelf, &remote).map(Answer::SharePlan),
+            Request::ShareMerge { remote, images, have } => {
+                share::merge_remote(&mut self.shelf, &remote, &images, &have).map(Answer::ShareMerged)
+            }
         }
     }
 }
