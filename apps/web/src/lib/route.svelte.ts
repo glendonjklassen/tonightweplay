@@ -1,7 +1,6 @@
 export type Route =
   | { screen: "shelf" }
-  | { screen: "tonight" }
-  | { screen: "medals" }
+  | { screen: "gaps" }
   | { screen: "settings" }
   | { screen: "new" }
   | { screen: "game"; id: string }
@@ -12,7 +11,7 @@ function parse(hash: string): Route {
     .replace(/^#\/?/, "")
     .split("/")
     .map((part) => decodeURIComponent(part));
-  if (head === "tonight" || head === "medals" || head === "settings" || head === "new") return { screen: head };
+  if (head === "gaps" || head === "settings" || head === "new") return { screen: head };
   if ((head === "game" || head === "edit") && id) return { screen: head, id };
   return { screen: "shelf" };
 }

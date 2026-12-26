@@ -54,10 +54,14 @@ lives. `../plumbline` is the project these conventions come from.
   theme, the language and the date of the last backup live in `localStorage`.
 - Sync is not built. It will sit on the merge, which is why records carry
   `edited` stamps and deletes leave tombstones.
+- The shelf is the only list. Sorted by fit, its default, it ranks with the
+  Tonight score and says why; there is no separate Tonight screen.
 - Tonight (`core::tonight`) offers games that are on the shelf, fit the player
   count, can be finished in the time given and are not disliked. The score is
   the liking, plus bonuses for the occasion, for being best at this count, for
   not having been played in 60 days and for never having been played.
+- A player count in `badPlayers` is one we have ruled out: the game is never
+  offered at that count and never fills a place at it.
 - A zero in a number field means "not known", and a game with an unknown
   player count or time fits any.
 - Every text role clears WCAG AA on every surface in every theme, and a core
@@ -129,8 +133,11 @@ that they can move to a repository of their own.
 `{format, games: [...], plays: [...], tombstones: [{id, deleted}]}`.
 
 - A game is `{id, name, status, minPlayers, maxPlayers, bestPlayers,
-  minMinutes, maxMinutes, weight, style, cooperative, subcategories,
-  liking, occasions, playsBefore, notes, forSale, added, edited}`.
+  badPlayers, minMinutes, maxMinutes, weight, style, cooperative, subcategories,
+  liking, occasions, playsBefore, notes, forSale, added, edited, image}`.
+  `image` is optional: a `data:image/` URI of the box, small enough to ride in
+  the document. Only an embedded image is ever drawn, so a shelf file cannot
+  make the app fetch anything.
 - A play is `{id, gameId, at}`: the moment it was logged and nothing else.
   It is never edited, only logged and removed.
 - Stamps are milliseconds since the epoch.

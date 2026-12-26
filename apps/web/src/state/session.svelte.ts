@@ -12,7 +12,7 @@ const TOAST_MS = 4000;
 
 const home = openStore<string>("tonightweplay", "home");
 
-const EMPTY_VOCAB: Vocab = { format: "", statuses: [], styles: [], likings: [], occasions: [], sorts: [], reasons: [], classes: [], medals: [] };
+const EMPTY_VOCAB: Vocab = { format: "", statuses: [], styles: [], likings: [], occasions: [], sorts: [], reasons: [], classes: [] };
 
 type Phase = "booting" | "ready" | "unreadable" | "failed";
 
@@ -52,6 +52,7 @@ class Session {
   themes = $state.raw<ThemeList>({ system: "system", themes: [] });
   themeChoice = $state(stored(THEME_KEY) || "system");
   theme = $state.raw<WireTheme | null>(null);
+  images = $derived(this.read({ op: "images" })?.images ?? {});
   unreadable = "";
   #engine: Engine | null = null;
   #saving: Promise<void> = Promise.resolve();

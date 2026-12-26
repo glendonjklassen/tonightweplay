@@ -111,8 +111,8 @@ mod tests {
             );
             assert_eq!(saved["ok"]["id"], "g1");
             let shelf = call(engine, r#"{"op":"shelf","filter":{"players":3}}"#);
-            assert_eq!(shelf["ok"]["rows"][0]["fields"]["name"], "Azul");
-            assert_eq!(shelf["ok"]["rows"][0]["lastPlayed"], 0);
+            assert_eq!(shelf["ok"]["rows"][0]["game"]["fields"]["name"], "Azul");
+            assert_eq!(shelf["ok"]["rows"][0]["game"]["lastPlayed"], 0);
             let refused = call(engine, r#"{"op":"saveGame","id":"g2","fields":{"name":""},"now":5}"#);
             assert_eq!(refused["error"]["code"], "invalid");
             assert_eq!(refused["error"]["field"], "name");

@@ -35,13 +35,14 @@ export function paint(theme: ThemeLike, storageKey: string, chromeRole = "paper"
   root.dataset.theme = theme.token;
   const chrome = theme.colours[chromeRole];
   if (chrome) {
-    let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    if (!meta) {
-      meta = document.createElement("meta");
+    const metas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
+    for (const meta of metas) meta.content = chrome;
+    if (metas.length === 0) {
+      const meta = document.createElement("meta");
       meta.name = "theme-color";
+      meta.content = chrome;
       document.head.append(meta);
     }
-    meta.content = chrome;
   }
   try {
     localStorage.setItem(storageKey, JSON.stringify(theme));

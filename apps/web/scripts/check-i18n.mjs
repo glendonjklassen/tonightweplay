@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 const web = join(dirname(fileURLToPath(import.meta.url)), "..");
 const catalogue = JSON.parse(readFileSync(join(web, "../../crates/core/src/i18n/en.json"), "utf8"));
 
-const BUILT = ["status.", "style.", "liking.", "occasion.", "sort.", "reason.", "theme.", "class.", "medal.", "fault.", "form.weight."];
+const BUILT = ["status.", "style.", "liking.", "occasion.", "sort.", "reason.", "theme.", "class.", "fault.", "form.weight."];
 
 const sources = [];
 (function walk(dir) {

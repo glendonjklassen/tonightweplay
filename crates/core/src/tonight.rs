@@ -15,7 +15,7 @@ pub fn fits_time(fields: &GameFields, minutes: u16) -> bool {
     minutes == 0 || fields.min_minutes == 0 || fields.min_minutes <= minutes
 }
 
-fn weigh(game: WireGame, ask: &Ask) -> Option<Pick> {
+pub fn score(game: &WireGame, ask: &Ask) -> Option<(i32, Vec<String>)> {
     let fields = &game.fields;
     let mut score = vocab::liking_score(&fields.liking)?;
     if fields.status != vocab::DEFAULT_STATUS || !fits_players(fields, ask.players) || !fits_time(fields, ask.minutes) {
@@ -44,6 +44,11 @@ fn weigh(game: WireGame, ask: &Ask) -> Option<Pick> {
         score += STALE_BONUS;
         reasons.push(vocab::REASON_STALE.to_string());
     }
+    Some((score, reasons))
+}
+
+fn weigh(game: WireGame, ask: &Ask) -> Option<Pick> {
+    let (score, reasons) = score(&game, ask)?;
     Some(Pick { game, score, reasons })
 }
 

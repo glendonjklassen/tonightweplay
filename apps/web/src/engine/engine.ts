@@ -18,6 +18,7 @@ export interface Answers {
   vocab: W.Vocab;
   shelf: W.ShelfView;
   game: W.GameDetail;
+  images: W.Images;
   saveGame: W.Saved;
   deleteGame: W.Saved;
   logPlay: W.Saved;

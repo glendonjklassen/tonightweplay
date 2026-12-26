@@ -33,6 +33,7 @@ pub fn declarations() -> String {
     seen.visit::<wire::Vocab>();
     seen.visit::<wire::ShelfView>();
     seen.visit::<wire::GameDetail>();
+    seen.visit::<wire::Images>();
     seen.visit::<wire::Saved>();
     seen.visit::<wire::Tonight>();
     seen.visit::<wire::Exported>();

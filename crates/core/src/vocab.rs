@@ -52,25 +52,8 @@ pub const CLASSES: &[Class] = &[
 
 pub const CLASS_TOKENS: &[&str] = &["casual", "main"];
 
-pub struct Medal {
-    pub token: &'static str,
-    pub least: u32,
-}
-
-pub const MEDALS: &[Medal] = &[
-    Medal { token: "none", least: 0 },
-    Medal { token: "bronze", least: 1 },
-    Medal { token: "silver", least: 3 },
-    Medal { token: "gold", least: 5 },
-];
-
-pub const MEDAL_TOKENS: &[&str] = &["none", "bronze", "silver", "gold"];
-
-pub fn medal(count: u32) -> &'static str {
-    MEDALS.iter().rev().find(|medal| count >= medal.least).map_or("", |medal| medal.token)
-}
-
-pub const SORTS: &[&str] = &["name", "liking", "plays", "stale", "added"];
+pub const SORT_FIT: &str = "fit";
+pub const SORTS: &[&str] = &[SORT_FIT, "name", "liking", "plays", "stale", "added"];
 
 pub const REASON_OCCASION: &str = "occasion";
 pub const REASON_BEST: &str = "best";
@@ -92,7 +75,6 @@ pub const GROUPS: &[Group] = &[
     Group { name: "sort", tokens: SORTS },
     Group { name: "reason", tokens: REASONS },
     Group { name: "class", tokens: CLASS_TOKENS },
-    Group { name: "medal", tokens: MEDAL_TOKENS },
 ];
 
 pub const RESTORE_MERGE: &str = "merge";

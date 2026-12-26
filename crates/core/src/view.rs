@@ -1,9 +1,13 @@
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::model::{Game, GameFields, Play, Shelf};
+use crate::model::{Game, GameFields, Play, Shelf, IMAGE_PREFIX};
+use crate::tonight::{fits_time, score};
 use crate::vocab;
-use crate::wire::{Facet, Filter, GameDetail, ShelfView, Spread, SpreadCell, SpreadRow, WireGame, WirePlay};
+use crate::wire::{
+    Ask, Facet, Filter, GameDetail, Images, ShelfRow, ShelfView, Spread, SpreadCell, SpreadGame, SpreadRow, WireGame,
+    WirePlay,
+};
 
 pub struct Tally {
     pub plays: u32,
@@ -36,7 +40,9 @@ pub fn wire_play(play: &Play) -> WirePlay {
 }
 
 pub fn fits_players(fields: &GameFields, players: u8) -> bool {
-    players == 0 || fields.max_players == 0 || (fields.min_players..=fields.max_players).contains(&players)
+    players == 0
+        || (!fields.bad_players.contains(&players)
+            && (fields.max_players == 0 || (fields.min_players..=fields.max_players).contains(&players)))
 }
 
 fn holds(list: &[String], needle: &str) -> bool {
@@ -52,6 +58,7 @@ fn matches(game: &WireGame, filter: &Filter, needle: &str) -> bool {
         && (filter.occasion.is_empty() || fields.occasions.contains(&filter.occasion))
         && (!filter.for_sale || fields.for_sale)
         && fits_players(fields, filter.players)
+        && fits_time(fields, filter.minutes)
 }
 
 pub fn by_name(a: &WireGame, b: &WireGame) -> Ordering {
@@ -84,6 +91,7 @@ pub struct Order {
 }
 
 pub const ORDERS: &[Order] = &[
+    Order { token: vocab::SORT_FIT, compare: by_name },
     Order { token: "name", compare: by_name },
     Order { token: "liking", compare: by_liking },
     Order { token: "plays", compare: by_plays },
@@ -103,6 +111,7 @@ fn facets<'a>(lists: impl Iterator<Item = &'a Vec<String>>) -> Vec<Facet> {
 
 pub const SPREAD_FIRST: u8 = 2;
 pub const SPREAD_LAST: u8 = 7;
+pub const SPREAD_PLACES: u8 = 3;
 
 pub fn class_of(fields: &GameFields) -> Option<usize> {
     let tagged = vocab::CLASSES.iter().position(|class| fields.occasions.iter().any(|o| o == class.occasion));
@@ -115,12 +124,22 @@ pub fn good_counts(fields: &GameFields) -> BTreeSet<u8> {
     if fields.occasions.iter().any(|o| o == vocab::OCCASION_PAIR) {
         counts.insert(2);
     }
+    counts.retain(|n| !fields.bad_players.contains(n));
     counts
 }
 
+fn by_shelf_liking(a: &&Game, b: &&Game) -> Ordering {
+    let rank = |game: &Game| vocab::liking_score(&game.fields.liking).unwrap_or(-1);
+    rank(b)
+        .cmp(&rank(a))
+        .then_with(|| a.fields.name.to_lowercase().cmp(&b.fields.name.to_lowercase()))
+        .then_with(|| a.id.cmp(&b.id))
+}
+
 pub fn spread(shelf: &Shelf) -> Spread {
-    let mut rows: BTreeMap<u8, Vec<u32>> =
-        (SPREAD_FIRST..=SPREAD_LAST).map(|players| (players, vec![0; vocab::CLASSES.len()])).collect();
+    let empty = || vec![Vec::new(); vocab::CLASSES.len()];
+    let mut rows: BTreeMap<u8, Vec<Vec<&Game>>> =
+        (SPREAD_FIRST..=SPREAD_LAST).map(|players| (players, empty())).collect();
     let (mut unplaced, mut untimed) = (0, 0);
     for game in shelf.games.iter().filter(|g| g.fields.status == vocab::DEFAULT_STATUS) {
         let counts: BTreeSet<u8> = good_counts(&game.fields).into_iter().map(|n| n.min(SPREAD_LAST)).collect();
@@ -133,44 +152,73 @@ pub fn spread(shelf: &Shelf) -> Spread {
             continue;
         };
         for players in counts {
-            rows.entry(players).or_insert_with(|| vec![0; vocab::CLASSES.len()])[class] += 1;
+            rows.entry(players).or_insert_with(empty)[class].push(game);
         }
     }
+    let cell = |mut games: Vec<&Game>| {
+        games.sort_by(by_shelf_liking);
+        SpreadCell {
+            count: games.len() as u32,
+            games: games.iter().map(|g| SpreadGame { id: g.id.clone(), name: g.fields.name.clone() }).collect(),
+        }
+    };
     Spread {
         rows: rows
             .into_iter()
-            .map(|(players, counts)| SpreadRow {
+            .map(|(players, cells)| SpreadRow {
                 players,
                 more: players == SPREAD_LAST,
-                cells: counts
-                    .into_iter()
-                    .map(|count| SpreadCell { count, medal: vocab::medal(count).to_string() })
-                    .collect(),
+                cells: cells.into_iter().map(cell).collect(),
             })
             .collect(),
         unplaced,
         untimed,
         short_minutes: vocab::SHORT_MINUTES,
+        places: SPREAD_PLACES,
     }
 }
 
 pub fn shelf_view(shelf: &Shelf, filter: &Filter) -> ShelfView {
     let counts = tallies(shelf);
     let needle = filter.query.trim().to_lowercase();
-    let mut rows: Vec<WireGame> = shelf
+    let ranked = filter.sort == vocab::SORT_FIT;
+    let ask =
+        Ask { players: filter.players, minutes: filter.minutes, occasion: filter.occasion.clone(), now: filter.now };
+    let mut games: Vec<WireGame> = shelf
         .games
         .iter()
         .map(|game| wire_game(game, counts.get(game.id.as_str())))
         .filter(|game| matches(game, filter, &needle))
         .collect();
     let compare = ORDERS.iter().find(|o| o.token == filter.sort).map_or(by_name as fn(&_, &_) -> _, |o| o.compare);
-    rows.sort_by(compare);
+    games.sort_by(compare);
+    let mut scored: Vec<(Option<i32>, ShelfRow)> = games
+        .into_iter()
+        .map(|game| match score(&game, &ask).filter(|_| ranked) {
+            Some((points, reasons)) => (Some(points), ShelfRow { game, reasons }),
+            None => (None, ShelfRow { game, reasons: Vec::new() }),
+        })
+        .collect();
+    if ranked {
+        scored.sort_by_key(|row| std::cmp::Reverse(row.0));
+    }
     ShelfView {
-        rows,
+        rows: scored.into_iter().map(|(_, row)| row).collect(),
         total: shelf.games.len() as u32,
         plays: shelf.plays.len() as u32,
         subcategories: facets(shelf.games.iter().map(|g| &g.fields.subcategories)),
         spread: spread(shelf),
+    }
+}
+
+pub fn images(shelf: &Shelf) -> Images {
+    Images {
+        images: shelf
+            .games
+            .iter()
+            .filter(|game| game.image.starts_with(IMAGE_PREFIX))
+            .map(|game| (game.id.clone(), game.image.clone()))
+            .collect(),
     }
 }
 
