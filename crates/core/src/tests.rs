@@ -149,11 +149,16 @@ fn a_game_that_cannot_be_saved_names_its_field() {
 fn the_shelf_filters_and_sorts() {
     let mut engine = empty();
     add(&mut engine, "a", GameFields { style: "euro".to_string(), liking: "like".to_string(), ..game("Agricola") }, 1);
-    add(&mut engine, "b", GameFields { max_players: 8, liking: "love".to_string(), ..game("Codenames") }, 2);
+    add(
+        &mut engine,
+        "b",
+        GameFields { max_players: 8, liking: "love".to_string(), for_sale: true, ..game("Codenames") },
+        2,
+    );
     add(
         &mut engine,
         "c",
-        GameFields { themes: vec!["Trains".to_string()], plays_before: 4, ..game("Ticket to Ride") },
+        GameFields { subcategories: vec!["Trains".to_string()], plays_before: 4, ..game("Ticket to Ride") },
         3,
     );
     play(&mut engine, "p1", "a", 4);
@@ -166,6 +171,8 @@ fn the_shelf_filters_and_sorts() {
         ["Ticket to Ride"]
     );
     assert_eq!(names(&shelf(&mut engine, Filter { style: "euro".to_string(), ..Filter::default() })), ["Agricola"]);
+    assert_eq!(names(&shelf(&mut engine, Filter { for_sale: true, ..Filter::default() })), ["Codenames"]);
+    assert!(export(&mut engine).contains(r#""forSale":true"#));
     let sorted = |engine: &mut Engine, sort: &str| {
         shelf(engine, Filter { sort: sort.to_string(), ..Filter::default() })
             .rows
@@ -181,7 +188,7 @@ fn the_shelf_filters_and_sorts() {
     let view = shelf(&mut engine, Filter::default());
     assert_eq!(view.rows[2].plays, 5);
     assert_eq!(view.rows[2].last_played, 5);
-    assert_eq!(view.themes[0].name, "Trains");
+    assert_eq!(view.subcategories[0].name, "Trains");
 }
 
 #[test]
@@ -316,4 +323,62 @@ fn requests_arrive_as_camel_case_json() {
     assert!(matches!(request, Request::LogPlay { ref game_id, .. } if game_id == "g"));
     let bare: Request = serde_json::from_str(r#"{"op":"shelf","filter":{}}"#).expect("an empty filter parses");
     assert_eq!(bare, Request::Shelf { filter: Filter::default() });
+}
+
+type MedalRow = (u8, bool, Vec<(u32, String)>);
+
+#[test]
+fn the_shelf_counts_games_by_class_and_good_player_count() {
+    let mut engine = empty();
+    let timed = |name: &str, minutes: u16, best: &[u8]| GameFields {
+        max_minutes: minutes,
+        min_minutes: minutes,
+        max_players: 10,
+        best_players: best.to_vec(),
+        ..game(name)
+    };
+    add(&mut engine, "a", timed("Patchwork", 30, &[2]), 1);
+    add(&mut engine, "b", timed("Acquire", 90, &[3, 4]), 2);
+    add(&mut engine, "c", GameFields { occasions: vec!["pair".to_string()], ..timed("Dominion", 45, &[3]) }, 3);
+    add(&mut engine, "d", GameFields { occasions: vec!["filler".to_string()], ..timed("Tsuro", 60, &[4]) }, 4);
+    add(&mut engine, "e", timed("Pit", 20, &[8, 9]), 5);
+    add(&mut engine, "f", timed("Unknown best", 20, &[]), 6);
+    add(&mut engine, "g", timed("Unknown time", 0, &[4]), 7);
+    add(&mut engine, "h", GameFields { status: "gone".to_string(), ..timed("Sold", 20, &[2]) }, 8);
+
+    add(&mut engine, "i", timed("Lost Cities", 30, &[2]), 9);
+    add(&mut engine, "j", timed("Targi", 25, &[2]), 10);
+
+    let spread = shelf(&mut engine, Filter::default()).spread;
+    let rows: Vec<MedalRow> = spread
+        .rows
+        .into_iter()
+        .map(|r| (r.players, r.more, r.cells.into_iter().map(|c| (c.count, c.medal)).collect()))
+        .collect();
+    let cell = |count: u32, medal: &str| (count, medal.to_string());
+    assert_eq!(
+        rows,
+        [
+            (2, false, vec![cell(3, "silver"), cell(1, "bronze")]),
+            (3, false, vec![cell(0, "none"), cell(2, "bronze")]),
+            (4, false, vec![cell(1, "bronze"), cell(1, "bronze")]),
+            (5, false, vec![cell(0, "none"), cell(0, "none")]),
+            (6, false, vec![cell(0, "none"), cell(0, "none")]),
+            (7, true, vec![cell(1, "bronze"), cell(0, "none")]),
+        ]
+    );
+    assert_eq!((spread.unplaced, spread.untimed, spread.short_minutes), (1, 1, 30));
+    assert_eq!(vocab::medal(5), "gold");
+    assert_eq!(vocab::MEDAL_TOKENS, vocab::MEDALS.iter().map(|m| m.token).collect::<Vec<_>>());
+    assert_eq!(vocab::CLASS_TOKENS, vocab::CLASSES.iter().map(|c| c.token).collect::<Vec<_>>());
+}
+
+#[test]
+fn a_retired_game_key_is_dropped_when_a_document_opens() {
+    let doc =
+        format!(r#"{{"format":"{FORMAT}","games":[{{"id":"a","name":"Azul","themes":["Tiles"],"shelfSpot":"top"}}]}}"#);
+    let mut engine = Engine::open(doc.as_bytes()).expect("the document opens");
+    let out = export(&mut engine);
+    assert!(!out.contains("themes"), "{out}");
+    assert!(out.contains("shelfSpot"), "{out}");
 }

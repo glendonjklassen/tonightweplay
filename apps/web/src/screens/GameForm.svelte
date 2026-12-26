@@ -29,18 +29,18 @@
       style: "",
       cooperative: false,
       subcategories: [],
-      themes: [],
       liking: "",
       occasions: [],
       playsBefore: 0,
       notes: "",
+      forSale: false,
     };
   }
 
   let fields = $state<GameFields>(start());
   let problem = $state("");
 
-  const facets = $derived(session.read({ op: "shelf", filter: { query: "", status: "", style: "", liking: "", occasion: "", players: 0, sort: "" } }));
+  const facets = $derived(session.read({ op: "shelf", filter: { query: "", status: "", style: "", liking: "", occasion: "", players: 0, forSale: false, sort: "" } }));
   const counts = $derived.by(() => {
     const low = fields.minPlayers || fields.maxPlayers;
     const high = Math.min(fields.maxPlayers || fields.minPlayers, MOST_COUNTS);
@@ -118,12 +118,6 @@
     bind:values={fields.subcategories}
     suggestions={facets?.subcategories ?? []}
   />
-  <TagInput
-    label={t("form.themes")}
-    hint={t("form.themes.hint")}
-    bind:values={fields.themes}
-    suggestions={facets?.themes ?? []}
-  />
 
   <Chips label={t("form.liking")} terms={session.vocab.likings} bind:value={fields.liking} unset={t("form.liking.unset")} />
   <Chips label={t("form.occasions")} terms={session.vocab.occasions} bind:values={fields.occasions} many />
@@ -136,6 +130,11 @@
   <label class="field">
     <span>{t("form.notes")}</span>
     <textarea rows="3" bind:value={fields.notes}></textarea>
+  </label>
+
+  <label class="check">
+    <input type="checkbox" bind:checked={fields.forSale} />
+    <span>{t("game.forSale")}</span>
   </label>
 
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}

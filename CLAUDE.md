@@ -129,8 +129,8 @@ that they can move to a repository of their own.
 `{format, games: [...], plays: [...], tombstones: [{id, deleted}]}`.
 
 - A game is `{id, name, status, minPlayers, maxPlayers, bestPlayers,
-  minMinutes, maxMinutes, weight, style, cooperative, subcategories, themes,
-  liking, occasions, playsBefore, notes, added, edited}`.
+  minMinutes, maxMinutes, weight, style, cooperative, subcategories,
+  liking, occasions, playsBefore, notes, forSale, added, edited}`.
 - A play is `{id, gameId, at}`: the moment it was logged and nothing else.
   It is never edited, only logged and removed.
 - Stamps are milliseconds since the epoch.

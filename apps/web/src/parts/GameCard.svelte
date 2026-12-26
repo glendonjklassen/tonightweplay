@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { WireGame } from "../engine/wire.generated";
-  import { plural } from "../kit/i18n.svelte";
+  import { plural, t } from "../kit/i18n.svelte";
   import { label, minutesText, playersText } from "../lib/format";
   import { session } from "../state/session.svelte";
 
@@ -15,6 +15,7 @@
       ? reasons.map((token) => label(session.vocab.reasons, token))
       : [
           fields.status !== "owned" && label(session.vocab.statuses, fields.status),
+          fields.forSale && t("game.forSale"),
           fields.liking && label(session.vocab.likings, fields.liking),
           ...fields.occasions.map((token) => label(session.vocab.occasions, token)),
         ].filter((mark): mark is string => !!mark),

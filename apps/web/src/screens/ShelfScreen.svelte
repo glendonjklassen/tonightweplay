@@ -40,6 +40,10 @@
     <TermSelect label={t("filter.occasion")} terms={session.vocab.occasions} bind:value={shelfFilter.occasion} unset={t("filter.any")} />
     <TermSelect label={t("filter.liking")} terms={session.vocab.likings} bind:value={shelfFilter.liking} unset={t("filter.any")} />
     <TermSelect label={t("filter.status")} terms={session.vocab.statuses} bind:value={shelfFilter.status} unset={t("filter.any")} />
+    <label class="check">
+      <input type="checkbox" bind:checked={shelfFilter.forSale} />
+      <span>{t("filter.forSale")}</span>
+    </label>
     <TermSelect label={t("filter.sort")} terms={session.vocab.sorts} bind:value={shelfFilter.sort} />
   </div>
   <p class="count faded">

@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 pub const FORMAT: &str = "tonightweplay-shelf-v1";
+pub const RETIRED_GAME_KEYS: &[&str] = &["themes"];
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -18,11 +19,11 @@ pub struct GameFields {
     pub style: String,
     pub cooperative: bool,
     pub subcategories: Vec<String>,
-    pub themes: Vec<String>,
     pub liking: String,
     pub occasions: Vec<String>,
     pub plays_before: u32,
     pub notes: String,
+    pub for_sale: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
@@ -82,7 +83,10 @@ impl Shelf {
         if bytes.iter().all(u8::is_ascii_whitespace) {
             return Some(Shelf::empty());
         }
-        let shelf: Shelf = serde_json::from_slice(bytes).ok()?;
+        let mut shelf: Shelf = serde_json::from_slice(bytes).ok()?;
+        for game in &mut shelf.games {
+            game.extra.retain(|key, _| !RETIRED_GAME_KEYS.contains(&key.as_str()));
+        }
         (shelf.format == FORMAT).then_some(shelf)
     }
 }

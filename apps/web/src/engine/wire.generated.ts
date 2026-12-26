@@ -6,11 +6,11 @@ export type Exported = { doc: string, games: number, plays: number, };
 
 export type Facet = { name: string, count: number, };
 
-export type Filter = { query: string, status: string, style: string, liking: string, occasion: string, players: number, sort: string, };
+export type Filter = { query: string, status: string, style: string, liking: string, occasion: string, players: number, forSale: boolean, sort: string, };
 
 export type GameDetail = { game: WireGame, plays: Array<WirePlay>, };
 
-export type GameFields = { name: string, status: string, minPlayers: number, maxPlayers: number, bestPlayers: Array<number>, minMinutes: number, maxMinutes: number, weight: number, style: string, cooperative: boolean, subcategories: Array<string>, themes: Array<string>, liking: string, occasions: Array<string>, playsBefore: number, notes: string, };
+export type GameFields = { name: string, status: string, minPlayers: number, maxPlayers: number, bestPlayers: Array<number>, minMinutes: number, maxMinutes: number, weight: number, style: string, cooperative: boolean, subcategories: Array<string>, liking: string, occasions: Array<string>, playsBefore: number, notes: string, forSale: boolean, };
 
 export type Pick = { game: WireGame, score: number, reasons: Array<string>, };
 
@@ -20,13 +20,19 @@ export type Restored = { gamesAdded: number, gamesUpdated: number, gamesRemoved:
 
 export type Saved = { id: string, };
 
-export type ShelfView = { rows: Array<WireGame>, total: number, plays: number, subcategories: Array<Facet>, themes: Array<Facet>, };
+export type ShelfView = { rows: Array<WireGame>, total: number, plays: number, subcategories: Array<Facet>, spread: Spread, };
+
+export type Spread = { rows: Array<SpreadRow>, unplaced: number, untimed: number, shortMinutes: number, };
+
+export type SpreadCell = { count: number, medal: string, };
+
+export type SpreadRow = { players: number, more: boolean, cells: Array<SpreadCell>, };
 
 export type ThemeList = { system: string, themes: Array<WireTheme>, };
 
 export type Tonight = { picks: Array<Pick>, owned: number, };
 
-export type Vocab = { format: string, statuses: Array<WireTerm>, styles: Array<WireTerm>, likings: Array<WireTerm>, occasions: Array<WireTerm>, sorts: Array<WireTerm>, reasons: Array<WireTerm>, };
+export type Vocab = { format: string, statuses: Array<WireTerm>, styles: Array<WireTerm>, likings: Array<WireTerm>, occasions: Array<WireTerm>, sorts: Array<WireTerm>, reasons: Array<WireTerm>, classes: Array<WireTerm>, medals: Array<WireTerm>, };
 
 export type WireError = { code: string, field: string, };
 

@@ -33,6 +33,7 @@ pub struct Filter {
     pub liking: String,
     pub occasion: String,
     pub players: u8,
+    pub for_sale: bool,
     pub sort: String,
 }
 
@@ -101,6 +102,8 @@ pub struct Vocab {
     pub occasions: Vec<WireTerm>,
     pub sorts: Vec<WireTerm>,
     pub reasons: Vec<WireTerm>,
+    pub classes: Vec<WireTerm>,
+    pub medals: Vec<WireTerm>,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -140,7 +143,34 @@ pub struct ShelfView {
     pub total: u32,
     pub plays: u32,
     pub subcategories: Vec<Facet>,
-    pub themes: Vec<Facet>,
+    pub spread: Spread,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct SpreadCell {
+    pub count: u32,
+    pub medal: String,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct SpreadRow {
+    pub players: u8,
+    pub more: bool,
+    pub cells: Vec<SpreadCell>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Spread {
+    pub rows: Vec<SpreadRow>,
+    pub unplaced: u32,
+    pub untimed: u32,
+    pub short_minutes: u16,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]

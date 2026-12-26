@@ -1,6 +1,6 @@
 import type { Ask, Filter } from "../engine/wire.generated";
 
-const NO_FILTER: Filter = { query: "", status: "", style: "", liking: "", occasion: "", players: 0, sort: "name" };
+const NO_FILTER: Filter = { query: "", status: "", style: "", liking: "", occasion: "", players: 0, forSale: false, sort: "name" };
 
 export const shelfFilter = $state<Filter>({ ...NO_FILTER });
 

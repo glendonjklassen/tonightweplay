@@ -6,6 +6,7 @@
   import { session } from "./state/session.svelte";
   import GameForm from "./screens/GameForm.svelte";
   import GameScreen from "./screens/GameScreen.svelte";
+  import MedalsScreen from "./screens/MedalsScreen.svelte";
   import SettingsScreen from "./screens/SettingsScreen.svelte";
   import ShelfScreen from "./screens/ShelfScreen.svelte";
   import TonightScreen from "./screens/TonightScreen.svelte";
@@ -16,6 +17,7 @@
   const TABS = [
     { screen: "shelf", href: "#/", label: "nav.shelf" },
     { screen: "tonight", href: "#/tonight", label: "nav.tonight" },
+    { screen: "medals", href: "#/medals", label: "nav.medals" },
     { screen: "settings", href: "#/settings", label: "nav.settings" },
   ] as const;
 
@@ -47,6 +49,8 @@
   <main class="page">
     {#if at.screen === "tonight"}
       <TonightScreen />
+    {:else if at.screen === "medals"}
+      <MedalsScreen />
     {:else if at.screen === "settings"}
       <SettingsScreen />
     {:else if at.screen === "new"}
