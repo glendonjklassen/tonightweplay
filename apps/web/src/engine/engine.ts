@@ -26,6 +26,11 @@ export interface Answers {
   tonight: W.Tonight;
   export: W.Exported;
   restore: W.Restored;
+  qrCode: W.QrPicture;
+  shareImage: W.Tagged;
+  shareStore: W.Stored;
+  sharePlan: W.SharePlan;
+  shareMerge: W.ShareMerged;
 }
 
 export type Op = W.Request["op"];

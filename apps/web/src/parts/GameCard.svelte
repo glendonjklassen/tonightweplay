@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { WireGame } from "../engine/wire.generated";
   import { plural, t } from "../kit/i18n.svelte";
-  import { label, minutesText, playersText } from "../lib/format";
+  import { label, minutesText, playersText, ratingText } from "../lib/format";
   import { session } from "../state/session.svelte";
 
   let { game, reasons = [] }: { game: WireGame; reasons?: string[] } = $props();
@@ -9,7 +9,7 @@
   const fields = $derived(game.fields);
   const image = $derived(session.images[game.id]);
   const facts = $derived(
-    [playersText(fields), minutesText(fields), fields.style && label(session.vocab.styles, fields.style)].filter(Boolean),
+    [playersText(fields), minutesText(fields), fields.style && label(session.vocab.styles, fields.style), ratingText(fields)].filter(Boolean),
   );
   const marks = $derived(
     [

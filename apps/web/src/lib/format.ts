@@ -19,6 +19,11 @@ export function minutesText(fields: GameFields): string {
   return t("game.minutes", { range: range(fields.minMinutes, fields.maxMinutes) });
 }
 
+export function ratingText(fields: GameFields): string {
+  if (!fields.bggRating) return "";
+  return t("game.bggRating", { n: fields.bggRating.toFixed(1) });
+}
+
 export function today(): string {
   const now = new Date();
   const pad = (n: number): string => String(n).padStart(2, "0");
@@ -33,6 +38,10 @@ export function dayText(day: string): string {
 
 export function stampText(at: number): string {
   return new Date(at).toLocaleDateString(lang(), { year: "numeric", month: "short", day: "numeric" });
+}
+
+export function timeText(at: number): string {
+  return new Date(at).toLocaleTimeString(lang(), { hour: "numeric", minute: "2-digit" });
 }
 
 export function newId(): string {

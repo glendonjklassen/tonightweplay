@@ -125,6 +125,20 @@ class Session {
     return answer;
   }
 
+  ask<K extends Op>(request: Ask<K>): Answers[K] {
+    if (!this.#engine) throw new Error("The engine is not running");
+    return this.#engine.call<K>(request);
+  }
+
+  absorb<K extends Op>(request: Ask<K>, changed: (answer: Answers[K]) => boolean): Answers[K] {
+    const answer = this.ask(request);
+    if (changed(answer)) {
+      this.#persist();
+      this.rev += 1;
+    }
+    return answer;
+  }
+
   #persist(): void {
     if (!this.#engine) return;
     const { doc } = this.#engine.call({ op: "export" });

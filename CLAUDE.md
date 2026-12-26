@@ -1,7 +1,8 @@
 # Tonight We Play: working rules
 
 Tonight We Play is a game shelf for a household: a Rust core compiled to wasm,
-under one shell, the PWA in `apps/web`. This file is the only place guidance
+under one shell, the PWA in `apps/web`, with an optional Cloudflare Worker in
+`worker` that keeps a shared shelf. This file is the only place guidance
 lives. `../plumbline` is the project these conventions come from.
 
 ## Rules for writing code
@@ -42,8 +43,11 @@ lives. `../plumbline` is the project these conventions come from.
 
 ## Product rules
 
-- There is one shell, the PWA. There is no account, no server and no first-run
-  screen: the shelf is the first screen.
+- There is one shell, the PWA. There is no account and no first-run screen:
+  the shelf is the first screen. The app works in full with no server.
+- **No shelf is ever tracked or published with the site.** A household's shelf
+  lives on its devices, in its backups and, when shared, in the worker's store.
+- A game has no notes. The `notes` key is retired and dropped on open.
 - A shelf belongs to a household, so the copy says "we".
 - A backup is the whole shelf document as one file. Restore merges by default
   and replaces only after a second confirmation.
@@ -51,11 +55,13 @@ lives. `../plumbline` is the project these conventions come from.
   tombstone at or after a record's last edit removes it. Merging the same file
   twice changes nothing.
 - Facts about a device stay on the device and are never in a backup: the
-  theme, the language and the date of the last backup live in `localStorage`.
-- Sync is not built. It will sit on the merge, which is why records carry
-  `edited` stamps and deletes leave tombstones.
-- The shelf is the only list. Sorted by fit, its default, it ranks with the
+  theme, the language, the date of the last backup and the code of the shared
+  shelf live in `localStorage`.
+- The shelf is the only list. Its default sort is the BGG rating, highest
+  first, with unrated games last by name. Sorted by fit, it ranks with the
   Tonight score and says why; there is no separate Tonight screen.
+- The BGG rating is typed in and stored, to one decimal from 0 to 10. The app
+  never fetches it.
 - Tonight (`core::tonight`) offers games that are on the shelf, fit the player
   count, can be finished in the time given and are not disliked. The score is
   the liking, plus bonuses for the occasion, for being best at this count, for
@@ -77,6 +83,7 @@ lives. `../plumbline` is the project these conventions come from.
 | `crates/kit-palette` | A reusable theme table with contrast checks. It knows nothing about this app |
 | `apps/web` | The PWA: Svelte 5 over the core |
 | `apps/web/src/kit` | Shell modules that know nothing about this app: strings, theme painting, IndexedDB |
+| `worker` | The Cloudflare Worker that stores shared shelves in KV, cleaning them with the same core |
 
 The two kit crates and `apps/web/src/kit` must never import from the app, so
 that they can move to a repository of their own.
@@ -127,6 +134,40 @@ that they can move to a repository of their own.
 - A form must not move under the finger. `TagInput` reserves its row for that
   reason: adding a tag on blur once shifted the form and the next tap missed.
 
+## Sharing
+
+- Sharing sits on the merge. A device fetches the stored shelf, merges it with
+  its own (`core::share`), and sends the result only when it is ahead. The
+  worker merges what it is sent into what it holds, so two devices writing at
+  once converge on a later sync.
+- **A shelf is made only with an invite**, minted with the worker's
+  `ADMIN_KEY` secret and used once. The shelf's code, made by the worker, is
+  the only key to read and write it. `MOST_SHELVES` in `worker/wrangler.json`
+  caps how many exist.
+- **The worker stores only what the format names.** Every upload is parsed and
+  cleaned by the core: ids are UUIDs, tokens are known, text is short and has
+  no control characters, and every key the format does not name is dropped. So
+  the worker is deployed before any app that writes a new field, and the
+  Pages workflow deploys it first.
+- A stored shelf holds at most 1,000 games, 10,000 plays and 10,000
+  tombstones, before and after the merge. A stamp more than a day ahead of
+  the worker's clock is refused, so no record can be made to win every merge.
+  A request body is at most 2 MB, and one address may make 300 requests a
+  minute.
+- Images travel apart from the shelf. The shared document carries a tag in
+  place of each image (`#` and the image's FNV-1a hash); the image is stored
+  under that tag once it is a small JPEG, PNG or WebP that the stored shelf
+  names. An image the shelf no longer names is deleted as new ones arrive. A
+  tag is never kept in a device's shelf or in a backup.
+- The app is built with the worker's address in `SHARE_URL`. Built without
+  it, the app has no sharing and asks nothing of the network.
+- The KV keys are `invite:<key>`, `shelf:<code>`, `have:<code>` (the tags
+  whose images are stored) and `image:<code>:<tag>`.
+- `worker/src/tonight_ffi.wasm` is copied in by `npm run pack:wasm` in
+  `worker` and never tracked. `npm run invite -- new | list | remove <invite>`
+  mints, lists and removes invites, given `TONIGHT_URL` and
+  `TONIGHT_ADMIN_KEY`; removing an invite deletes its shelf.
+
 ## The shelf document (frozen)
 
 `tonightweplay-shelf-v1` is one JSON object:
@@ -134,7 +175,7 @@ that they can move to a repository of their own.
 
 - A game is `{id, name, status, minPlayers, maxPlayers, bestPlayers,
   badPlayers, minMinutes, maxMinutes, weight, style, cooperative, subcategories,
-  liking, occasions, playsBefore, notes, forSale, added, edited, image}`.
+  liking, occasions, playsBefore, forSale, bggRating, added, edited, image}`.
   `image` is optional: a `data:image/` URI of the box, small enough to ride in
   the document. Only an embedded image is ever drawn, so a shelf file cannot
   make the app fetch anything.
@@ -151,6 +192,8 @@ that they can move to a repository of their own.
 - A run tests only what was rebuilt. After touching a Rust crate, rebuild the
   wasm and run `npm run pack:wasm` before the browser tests.
 - The browser tests run against `vite preview`, so run `npm run build` first.
+  They start the worker locally (`wrangler dev`, no Cloudflare account), so
+  the build they test is made with `SHARE_URL=http://127.0.0.1:8787`.
 
 ## Verification
 
@@ -159,11 +202,17 @@ cargo fmt --all --check
 cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 cargo test --locked --workspace
 cargo build --locked -p tonight-ffi --release --target wasm32-unknown-unknown
-cd apps/web && npm run pack:wasm && npm run check && npm run build && npm run test:e2e
+(cd worker && npm run pack:wasm && npm run check)
+cd apps/web && npm run pack:wasm && npm run check \
+  && SHARE_URL=http://127.0.0.1:8787 npm run build && npm run test:e2e
 ```
 
 ## Releases
 
-Every push to `main` runs `.github/workflows/pages.yml`: it runs CI, builds
-the site and deploys it to GitHub Pages. The repository's Pages source must be
+Every push to `main` runs `.github/workflows/pages.yml`: it runs CI, deploys
+the worker, builds the site with the worker's address and deploys it to GitHub
+Pages. The worker is deployed only when the `CLOUDFLARE_API_TOKEN` and
+`CLOUDFLARE_ACCOUNT_ID` secrets are set; without them the site is built
+without sharing. The worker accepts requests from `https://<owner>.github.io`
+unless the `APP_ORIGINS` variable names other origins. The repository's Pages source must be
 set to GitHub Actions.

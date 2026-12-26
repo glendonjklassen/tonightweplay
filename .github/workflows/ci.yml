@@ -83,6 +83,9 @@ jobs:
       - name: npm dependencies against the npm advisory database
         working-directory: apps/web
         run: npm audit --audit-level=high
+      - name: The worker's npm dependencies against the npm advisory database
+        working-directory: worker
+        run: npm audit --audit-level=high
 
   web:
     runs-on: ubuntu-24.04
@@ -107,6 +110,12 @@ jobs:
         working-directory: apps/web
       - name: Build the engine (wasm32-unknown-unknown)
         run: cargo build --locked -p tonight-ffi --release --target wasm32-unknown-unknown
+      - name: Check the worker
+        run: |
+          npm ci
+          npm run pack:wasm
+          npm run check
+        working-directory: worker
       - name: Build the app
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -114,6 +123,8 @@ jobs:
           npm run check
           npm run build
         working-directory: apps/web
+        env:
+          SHARE_URL: http://127.0.0.1:8787
       - name: Playwright e2e
         run: npm run test:e2e
         working-directory: apps/web

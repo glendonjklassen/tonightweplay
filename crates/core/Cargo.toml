@@ -13,6 +13,7 @@ serde_json = { workspace = true }
 ts-rs = { workspace = true, optional = true }
 kit-catalogue = { workspace = true }
 kit-palette = { workspace = true }
+qrcodegen = "1.8"
 
 [features]
 ts = ["dep:ts-rs"]
