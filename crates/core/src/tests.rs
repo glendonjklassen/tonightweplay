@@ -391,6 +391,27 @@ fn a_retired_game_key_is_dropped_when_a_document_opens() {
 }
 
 #[test]
+fn a_style_on_the_shelf_is_counted_among_the_games_that_fit_and_can_be_dropped() {
+    let mut engine = empty();
+    let styled =
+        |name: &str, style: &str, most: u8| GameFields { style: style.to_string(), max_players: most, ..game(name) };
+    add(&mut engine, "a", styled("Agricola", "euro", 4), 1);
+    add(&mut engine, "b", styled("Codenames", "party", 8), 1);
+    add(&mut engine, "c", styled("Wavelength", "party", 12), 1);
+    add(&mut engine, "d", game("Plain"), 1);
+    let counted = |view: &ShelfView| view.styles.iter().map(|s| (s.token.clone(), s.count)).collect::<Vec<_>>();
+    let pair = |token: &str, count: u32| (token.to_string(), count);
+    let open = shelf(&mut engine, Filter::default());
+    assert_eq!(counted(&open), [pair("euro", 1), pair("party", 2)]);
+    let dropped = Filter { players: 6, without_styles: vec!["party".to_string()], ..Filter::default() };
+    let six = shelf(&mut engine, dropped);
+    assert_eq!(counted(&six), [pair("euro", 0), pair("party", 2)]);
+    assert!(six.rows.is_empty());
+    let four = shelf(&mut engine, Filter { without_styles: vec!["party".to_string()], ..Filter::default() });
+    assert_eq!(names(&four), ["Agricola", "Plain"]);
+}
+
+#[test]
 fn a_game_keeps_its_image_and_only_an_embedded_one_is_shown() {
     let doc = format!(
         r#"{{"format":"{FORMAT}","games":[{{"id":"a","name":"Azul","image":"data:image/jpeg;base64,AAAA"}},{{"id":"b","name":"Risk","image":"https://example.com/risk.jpg"}},{{"id":"c","name":"Pit"}}]}}"#

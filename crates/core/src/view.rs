@@ -5,8 +5,8 @@ use crate::model::{Game, GameFields, Play, Shelf, IMAGE_PREFIX};
 use crate::tonight::{fits_time, score};
 use crate::vocab;
 use crate::wire::{
-    Ask, Facet, Filter, GameDetail, Images, ShelfRow, ShelfView, Spread, SpreadCell, SpreadGame, SpreadRow, WireGame,
-    WirePlay,
+    Ask, Facet, Filter, GameDetail, Images, ShelfRow, ShelfView, Spread, SpreadCell, SpreadGame, SpreadRow, StyleCount,
+    WireGame, WirePlay,
 };
 
 pub struct Tally {
@@ -114,6 +114,17 @@ fn facets<'a>(lists: impl Iterator<Item = &'a Vec<String>>) -> Vec<Facet> {
     out
 }
 
+fn style_counts(shelf: &Shelf, fitting: &[WireGame]) -> Vec<StyleCount> {
+    vocab::STYLES
+        .iter()
+        .filter(|style| shelf.games.iter().any(|game| game.fields.style == **style))
+        .map(|style| StyleCount {
+            token: style.to_string(),
+            count: fitting.iter().filter(|game| game.fields.style == *style).count() as u32,
+        })
+        .collect()
+}
+
 pub const SPREAD_FIRST: u8 = 2;
 pub const SPREAD_LAST: u8 = 7;
 pub const SPREAD_PLACES: u8 = 3;
@@ -189,12 +200,15 @@ pub fn shelf_view(shelf: &Shelf, filter: &Filter) -> ShelfView {
     let ranked = filter.sort == vocab::SORT_FIT;
     let ask =
         Ask { players: filter.players, minutes: filter.minutes, occasion: filter.occasion.clone(), now: filter.now };
-    let mut games: Vec<WireGame> = shelf
+    let fitting: Vec<WireGame> = shelf
         .games
         .iter()
         .map(|game| wire_game(game, counts.get(game.id.as_str())))
         .filter(|game| matches(game, filter, &needle))
         .collect();
+    let styles = style_counts(shelf, &fitting);
+    let mut games: Vec<WireGame> =
+        fitting.into_iter().filter(|game| !filter.without_styles.contains(&game.fields.style)).collect();
     let compare = ORDERS.iter().find(|o| o.token == filter.sort).map_or(by_name as fn(&_, &_) -> _, |o| o.compare);
     games.sort_by(compare);
     let mut scored: Vec<(Option<i32>, ShelfRow)> = games
@@ -211,6 +225,7 @@ pub fn shelf_view(shelf: &Shelf, filter: &Filter) -> ShelfView {
         rows: scored.into_iter().map(|(_, row)| row).collect(),
         total: shelf.games.len() as u32,
         plays: shelf.plays.len() as u32,
+        styles,
         subcategories: facets(shelf.games.iter().map(|g| &g.fields.subcategories)),
         spread: spread(shelf),
     }

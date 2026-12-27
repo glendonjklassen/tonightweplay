@@ -40,6 +40,8 @@
   "filter.sort": "Sort",
   "filter.status": "Status",
   "filter.style": "Style",
+  "filter.styleCount": "{name} ({n})",
+  "filter.styles": "Styles tonight",
   "filter.time": "Time",
   "form.bad": "Not good with",
   "form.best": "Best with",

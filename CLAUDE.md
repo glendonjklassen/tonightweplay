@@ -60,6 +60,9 @@ lives. `../plumbline` is the project these conventions come from.
 - The shelf is the only list. Its default sort is the BGG rating, highest
   first, with unrated games last by name. Sorted by fit, it ranks with the
   Tonight score and says why; there is no separate Tonight screen.
+- The shelf drops styles with chips, one for each style a game on the shelf
+  has, counted among the games that fit the other filters. A dropped style is
+  in the filter's `withoutStyles`; a game with no style is never dropped.
 - The BGG rating is typed in and stored, to one decimal from 0 to 10. The app
   never fetches it.
 - Tonight (`core::tonight`) offers games that are on the shelf, fit the player

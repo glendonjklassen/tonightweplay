@@ -6,7 +6,7 @@ export type Exported = { doc: string, games: number, plays: number, };
 
 export type Facet = { name: string, count: number, };
 
-export type Filter = { query: string, status: string, style: string, liking: string, occasion: string, players: number, minutes: number, forSale: boolean, sort: string, now: number, };
+export type Filter = { query: string, status: string, style: string, withoutStyles: Array<string>, liking: string, occasion: string, players: number, minutes: number, forSale: boolean, sort: string, now: number, };
 
 export type GameDetail = { game: WireGame, plays: Array<WirePlay>, };
 
@@ -30,7 +30,7 @@ export type SharePlan = { fetch: Array<string>, };
 
 export type ShelfRow = { game: WireGame, reasons: Array<string>, };
 
-export type ShelfView = { rows: Array<ShelfRow>, total: number, plays: number, subcategories: Array<Facet>, spread: Spread, };
+export type ShelfView = { rows: Array<ShelfRow>, total: number, plays: number, styles: Array<StyleCount>, subcategories: Array<Facet>, spread: Spread, };
 
 export type Spread = { rows: Array<SpreadRow>, unplaced: number, untimed: number, shortMinutes: number, places: number, };
 
@@ -41,6 +41,8 @@ export type SpreadGame = { id: string, name: string, };
 export type SpreadRow = { players: number, more: boolean, cells: Array<SpreadCell>, };
 
 export type Stored = { doc: string, changed: boolean, tags: Array<string>, };
+
+export type StyleCount = { token: string, count: number, };
 
 export type Tagged = { tag: string, };
 
