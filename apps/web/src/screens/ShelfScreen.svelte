@@ -1,5 +1,7 @@
 <script lang="ts">
   import { t } from "../kit/i18n.svelte";
+  import { label } from "../lib/format";
+  import Chips from "../parts/Chips.svelte";
   import GameCard from "../parts/GameCard.svelte";
   import TermSelect from "../parts/TermSelect.svelte";
   import { clearFilter, filtering, shelfFilter } from "../state/filter.svelte";
@@ -8,6 +10,12 @@
   const PLAYER_COUNTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   const TIMES = [15, 30, 45, 60, 90, 120, 180];
   const view = $derived(session.read({ op: "shelf", filter: { ...shelfFilter, now: Date.now() } }));
+  const styles = $derived(
+    (view?.styles ?? []).map((style) => ({
+      token: style.token,
+      label: t("filter.styleCount", { name: label(session.vocab.styles, style.token), n: style.count }),
+    })),
+  );
 </script>
 
 <header class="bar">
@@ -47,6 +55,15 @@
     <TermSelect label={t("filter.occasion")} terms={session.vocab.occasions} bind:value={shelfFilter.occasion} unset={t("filter.any")} />
     <TermSelect label={t("filter.sort")} terms={session.vocab.sorts} bind:value={shelfFilter.sort} />
   </div>
+  {#if styles.length}
+    <Chips
+      label={t("filter.styles")}
+      terms={styles}
+      bind:values={() => styles.map((term) => term.token).filter((token) => !shelfFilter.withoutStyles.includes(token)),
+      (kept) => (shelfFilter.withoutStyles = styles.map((term) => term.token).filter((token) => !kept.includes(token)))}
+      many
+    />
+  {/if}
   <details class="more">
     <summary>{t("filter.more")}</summary>
     <div class="filters">

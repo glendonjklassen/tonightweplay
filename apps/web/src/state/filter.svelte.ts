@@ -4,6 +4,7 @@ export const NO_FILTER: Filter = {
   query: "",
   status: "",
   style: "",
+  withoutStyles: [],
   liking: "",
   occasion: "",
   players: 0,
@@ -15,12 +16,12 @@ export const NO_FILTER: Filter = {
 
 export const EVERYTHING: Filter = { ...NO_FILTER, sort: "" };
 
-export const shelfFilter = $state<Filter>({ ...NO_FILTER });
+export const shelfFilter = $state<Filter>({ ...NO_FILTER, withoutStyles: [] });
 
 export function filtering(): boolean {
-  return (Object.keys(NO_FILTER) as (keyof Filter)[]).some((key) => key !== "sort" && shelfFilter[key] !== NO_FILTER[key]);
+  return (Object.keys(NO_FILTER) as (keyof Filter)[]).some((key) => key !== "sort" && String(shelfFilter[key]) !== String(NO_FILTER[key]));
 }
 
 export function clearFilter(): void {
-  Object.assign(shelfFilter, NO_FILTER, { sort: shelfFilter.sort });
+  Object.assign(shelfFilter, NO_FILTER, { withoutStyles: [], sort: shelfFilter.sort });
 }

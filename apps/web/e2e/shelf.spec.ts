@@ -163,6 +163,26 @@ test("a file that is not a backup changes nothing", async ({ page }) => {
   await expect(page.getByRole("link", { name: /Root/ })).toBeVisible();
 });
 
+test("a style we do not want tonight is dropped from the shelf", async ({ page }) => {
+  await addGame(page, "Codenames", async (form) => {
+    await form.getByLabel("Style").selectOption("party");
+  });
+  await addGame(page, "Agricola", async (form) => {
+    await form.getByLabel("Style").selectOption("euro");
+  });
+  await page.goto("/");
+  const party = page.getByRole("group", { name: "Styles tonight" }).getByRole("button", { name: "Party (1)" });
+  await expect(party).toHaveAttribute("aria-pressed", "true");
+  await party.click();
+  await expect(party).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("link", { name: /Codenames/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Agricola/ })).toBeVisible();
+  await expect(page.getByText("1 of 2 games")).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page.getByRole("link", { name: /Codenames/ })).toBeVisible();
+  await expect(party).toHaveAttribute("aria-pressed", "true");
+});
+
 test("a candidate for sale is marked and can be filtered", async ({ page }) => {
   await addGame(page, "Risk", async (form) => {
     await form.getByLabel("Candidate for sale").check();

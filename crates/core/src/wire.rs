@@ -36,6 +36,7 @@ pub struct Filter {
     pub query: String,
     pub status: String,
     pub style: String,
+    pub without_styles: Vec<String>,
     pub liking: String,
     pub occasion: String,
     pub players: u8,
@@ -153,10 +154,19 @@ pub struct ShelfRow {
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
+pub struct StyleCount {
+    pub token: String,
+    pub count: u32,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
 pub struct ShelfView {
     pub rows: Vec<ShelfRow>,
     pub total: u32,
     pub plays: u32,
+    pub styles: Vec<StyleCount>,
     pub subcategories: Vec<Facet>,
     pub spread: Spread,
 }
