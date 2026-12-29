@@ -4,7 +4,10 @@
   import { EVERYTHING } from "../state/filter.svelte";
   import { session } from "../state/session.svelte";
 
-  const view = $derived(session.read({ op: "shelf", filter: EVERYTHING }));
+  const roll = (): number => crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
+  let seed = $state(roll());
+
+  const view = $derived(session.read({ op: "shelf", filter: { ...EVERYTHING, seed } }));
   const places = $derived(Array.from({ length: view?.spread.places ?? 0 }, (_, at) => at));
 
   function players(row: SpreadRow): string {
@@ -14,6 +17,7 @@
 
 <header class="bar">
   <h1>{t("spread.title")}</h1>
+  {#if view && view.total > 0}<button class="button" onclick={() => (seed = roll())}>{t("spread.shuffle")}</button>{/if}
 </header>
 
 {#if view && view.total === 0}
@@ -32,9 +36,6 @@
             {#each places as place (place)}
               {@render spot(cell.games[place])}
             {/each}
-            {#if cell.count > places.length}
-              <span class="faded">{t("spread.extra", { n: cell.count - places.length })}</span>
-            {/if}
           </div>
         </div>
       {/each}

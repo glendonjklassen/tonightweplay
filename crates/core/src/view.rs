@@ -155,15 +155,47 @@ pub fn good_counts(fields: &GameFields) -> BTreeSet<u8> {
     counts
 }
 
-fn by_shelf_liking(a: &&Game, b: &&Game) -> Ordering {
-    let rank = |game: &Game| vocab::liking_score(&game.fields.liking).unwrap_or(-1);
-    rank(b)
-        .cmp(&rank(a))
-        .then_with(|| a.fields.name.to_lowercase().cmp(&b.fields.name.to_lowercase()))
-        .then_with(|| a.id.cmp(&b.id))
+pub fn place_weight(fields: &GameFields) -> u32 {
+    match vocab::liking(&fields.liking) {
+        Some(found) => found.weight,
+        None if fields.bgg_rating > 0.0 => (fields.bgg_rating * vocab::RATING_STEPS).round() as u32,
+        None => vocab::UNRATED_WEIGHT,
+    }
 }
 
-pub fn spread(shelf: &Shelf) -> Spread {
+const ROLL_STEP: u64 = 0x9e37_79b9_7f4a_7c15;
+const ROLL_FIRST: u64 = 0xbf58_476d_1ce4_e5b9;
+const ROLL_SECOND: u64 = 0x94d0_49bb_1331_11eb;
+
+fn roll(state: &mut u64) -> u64 {
+    *state = state.wrapping_add(ROLL_STEP);
+    let mixed = (*state ^ (*state >> 30)).wrapping_mul(ROLL_FIRST);
+    let mixed = (mixed ^ (mixed >> 27)).wrapping_mul(ROLL_SECOND);
+    mixed ^ (mixed >> 31)
+}
+
+fn draw<'a>(games: &[&'a Game], places: usize, mut state: u64) -> Vec<&'a Game> {
+    let mut pool: Vec<(&Game, u64)> = games
+        .iter()
+        .map(|game| (*game, u64::from(place_weight(&game.fields))))
+        .filter(|(_, weight)| *weight > 0)
+        .collect();
+    pool.sort_by(|a, b| a.0.id.cmp(&b.0.id));
+    let mut drawn = Vec::new();
+    while drawn.len() < places && !pool.is_empty() {
+        let total: u64 = pool.iter().map(|(_, weight)| weight).sum();
+        let mut at = roll(&mut state) % total;
+        let found = pool.iter().position(|(_, weight)| {
+            let here = at < *weight;
+            at = at.saturating_sub(*weight);
+            here
+        });
+        drawn.push(pool.remove(found.unwrap_or(0)).0);
+    }
+    drawn
+}
+
+pub fn spread(shelf: &Shelf, seed: u32) -> Spread {
     let empty = || vec![Vec::new(); vocab::CLASSES.len()];
     let mut rows: BTreeMap<u8, Vec<Vec<&Game>>> =
         (SPREAD_FIRST..=SPREAD_LAST).map(|players| (players, empty())).collect();
@@ -182,11 +214,14 @@ pub fn spread(shelf: &Shelf) -> Spread {
             rows.entry(players).or_insert_with(empty)[class].push(game);
         }
     }
-    let cell = |mut games: Vec<&Game>| {
-        games.sort_by(by_shelf_liking);
+    let cell = |players: u8, class: usize, games: Vec<&Game>| {
+        let state = u64::from(seed) ^ (u64::from(players) << 32) ^ ((class as u64) << 40);
         SpreadCell {
             count: games.len() as u32,
-            games: games.iter().map(|g| SpreadGame { id: g.id.clone(), name: g.fields.name.clone() }).collect(),
+            games: draw(&games, usize::from(SPREAD_PLACES), state)
+                .iter()
+                .map(|g| SpreadGame { id: g.id.clone(), name: g.fields.name.clone() })
+                .collect(),
         }
     };
     Spread {
@@ -195,7 +230,7 @@ pub fn spread(shelf: &Shelf) -> Spread {
             .map(|(players, cells)| SpreadRow {
                 players,
                 more: players == SPREAD_LAST,
-                cells: cells.into_iter().map(cell).collect(),
+                cells: cells.into_iter().enumerate().map(|(class, games)| cell(players, class, games)).collect(),
             })
             .collect(),
         unplaced,
@@ -239,7 +274,7 @@ pub fn shelf_view(shelf: &Shelf, filter: &Filter) -> ShelfView {
         plays: shelf.plays.len() as u32,
         styles,
         subcategories: facets(shelf.games.iter().map(|g| &g.fields.subcategories)),
-        spread: spread(shelf),
+        spread: spread(shelf, filter.seed),
     }
 }
 

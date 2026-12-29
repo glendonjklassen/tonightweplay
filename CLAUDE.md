@@ -23,8 +23,8 @@ lives. `../plumbline` is the project these conventions come from.
   draws it, and owns only what the core cannot know: the clock, the window,
   input, storage.
 - **The core is pure.** It has no clock, no randomness and no storage. The
-  shell supplies every timestamp (`now`, milliseconds) and every id
-  (`crypto.randomUUID()`).
+  shell supplies every timestamp (`now`, milliseconds), every id
+  (`crypto.randomUUID()`) and every seed (`seed`, 32 bits).
 - **Use a table instead of a branch.** A style, an occasion, a liking, a sort,
   a theme or a language is a row in a table (`core::vocab`, `core::theme`,
   `core::i18n`) that code reads, never an `if` on its name.
@@ -76,6 +76,12 @@ lives. `../plumbline` is the project these conventions come from.
   count, can be finished in the time given and are not disliked. The score is
   the liking, plus bonuses for the occasion, for being best at this count, for
   not having been played in 60 days and for never having been played.
+- Gaps never counts the games it leaves out. When more games fit a place
+  than there are places, the core draws them from the seed, weighted by our
+  liking (`Liking.weight`), then by the BGG rating, then `UNRATED_WEIGHT`.
+  The same seed draws the same games, the shell rolls a new one on each
+  visit and on Shuffle, and a game we dislike takes no place.
+- A liking is one of five: love, like, ok, mixed, dislike.
 - A player count in `badPlayers` is one we have ruled out: the game is never
   offered at that count and never fills a place at it.
 - A zero in a number field means "not known", and a game with an unknown

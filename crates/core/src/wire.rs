@@ -45,6 +45,7 @@ pub struct Filter {
     pub for_sale: bool,
     pub sort: String,
     pub now: i64,
+    pub seed: u32,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]

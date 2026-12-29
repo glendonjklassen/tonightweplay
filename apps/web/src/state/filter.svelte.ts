@@ -12,6 +12,7 @@ export const NO_FILTER: Filter = {
   forSale: false,
   sort: "rating",
   now: 0,
+  seed: 0,
 };
 
 export const EVERYTHING: Filter = { ...NO_FILTER, sort: "" };

@@ -6,7 +6,7 @@ export type Exported = { doc: string, games: number, plays: number, };
 
 export type Facet = { name: string, count: number, };
 
-export type Filter = { query: string, status: string, style: string, withoutStyles: Array<string>, liking: string, occasion: string, players: number, minutes: number, forSale: boolean, sort: string, now: number, };
+export type Filter = { query: string, status: string, style: string, withoutStyles: Array<string>, liking: string, occasion: string, players: number, minutes: number, forSale: boolean, sort: string, now: number, seed: number, };
 
 export type GameDetail = { game: WireGame, plays: Array<WirePlay>, };
 

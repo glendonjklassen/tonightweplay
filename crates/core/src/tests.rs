@@ -390,7 +390,14 @@ fn the_shelf_counts_games_by_class_and_good_player_count() {
             (
                 r.players,
                 r.more,
-                r.cells.into_iter().map(|c| (c.count, c.games.into_iter().map(|g| g.name).collect())).collect(),
+                r.cells
+                    .into_iter()
+                    .map(|c| {
+                        let mut names: Vec<String> = c.games.into_iter().map(|g| g.name).collect();
+                        names.sort();
+                        (c.count, names)
+                    })
+                    .collect(),
             )
         })
         .collect();
@@ -408,6 +415,42 @@ fn the_shelf_counts_games_by_class_and_good_player_count() {
     );
     assert_eq!((spread.unplaced, spread.untimed, spread.short_minutes, spread.places), (1, 1, 30, 3));
     assert_eq!(vocab::CLASS_TOKENS, vocab::CLASSES.iter().map(|c| c.token).collect::<Vec<_>>());
+}
+
+#[test]
+fn a_crowded_place_draws_games_by_our_liking_then_the_bgg_rating() {
+    let mut engine = empty();
+    let pair = |name: &str, liking: &str, rating: f32| GameFields {
+        min_minutes: 20,
+        max_minutes: 20,
+        best_players: vec![2],
+        liking: liking.to_string(),
+        bgg_rating: rating,
+        ..game(name)
+    };
+    add(&mut engine, "a", pair("Loved", "love", 5.0), 1);
+    add(&mut engine, "b", pair("Fine", "ok", 9.0), 1);
+    add(&mut engine, "c", pair("Rated high", "", 8.0), 1);
+    add(&mut engine, "d", pair("Rated low", "", 4.0), 1);
+    add(&mut engine, "e", pair("Unrated", "", 0.0), 1);
+    add(&mut engine, "f", pair("Awful", "dislike", 9.5), 1);
+
+    let mut drawn = |seed: u32| -> Vec<String> {
+        let view = shelf(&mut engine, Filter { seed, ..Filter::default() });
+        assert_eq!(view.spread.rows[0].cells[0].count, 6);
+        view.spread.rows[0].cells[0].games.iter().map(|g| g.name.clone()).collect()
+    };
+    assert_eq!(drawn(7), drawn(7));
+    let draws: Vec<Vec<String>> = (0..400).map(&mut drawn).collect();
+    let times = |name: &str| draws.iter().filter(|names| names.iter().any(|n| n == name)).count();
+    assert!(draws.iter().all(|names| names.len() == 3));
+    assert!(draws.iter().any(|names| names != &draws[0]));
+    assert_eq!(times("Awful"), 0);
+    assert!(times("Loved") > times("Fine"));
+    assert!(times("Fine") > times("Rated high"));
+    assert!(times("Rated high") > times("Unrated"));
+    assert!(times("Unrated") > times("Rated low"));
+    assert!(times("Rated low") > 0);
 }
 
 #[test]
