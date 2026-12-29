@@ -195,6 +195,36 @@ fn the_shelf_filters_and_sorts() {
 }
 
 #[test]
+fn a_wished_game_stays_off_the_shelf_until_it_is_bought() {
+    let mut engine = empty();
+    add(&mut engine, "a", GameFields { style: "euro".to_string(), ..game("Agricola") }, 1);
+    add(
+        &mut engine,
+        "w",
+        GameFields { status: vocab::WISHLIST_STATUS.to_string(), style: "card".to_string(), ..game("Jaipur") },
+        2,
+    );
+    let wishes = || Filter { status: vocab::WISHLIST_STATUS.to_string(), ..Filter::default() };
+
+    let view = shelf(&mut engine, Filter::default());
+    assert_eq!(names(&view), ["Agricola"]);
+    assert_eq!((view.listed, view.total), (1, 2));
+    assert_eq!(view.styles.iter().map(|style| style.token.as_str()).collect::<Vec<_>>(), ["euro"]);
+    assert!(!view.rows[0].game.wished);
+    let wished = shelf(&mut engine, wishes());
+    assert_eq!(names(&wished), ["Jaipur"]);
+    assert_eq!(wished.listed, 1);
+    assert!(wished.rows[0].game.wished);
+
+    engine.handle(Request::BuyGame { id: "w".to_string(), now: 9 }).expect("the game is bought");
+    assert!(shelf(&mut engine, wishes()).rows.is_empty());
+    let bought = shelf(&mut engine, Filter { sort: "added".to_string(), ..Filter::default() });
+    assert_eq!(names(&bought), ["Jaipur", "Agricola"]);
+    assert_eq!((bought.rows[0].game.added, bought.rows[0].game.edited), (9, 9));
+    assert_eq!(engine.handle(Request::BuyGame { id: "missing".to_string(), now: 9 }).unwrap_err(), Fault::NotFound);
+}
+
+#[test]
 fn tonight_ranks_what_fits() {
     let mut engine = empty();
     let filler = GameFields {
@@ -360,7 +390,14 @@ fn the_shelf_counts_games_by_class_and_good_player_count() {
             (
                 r.players,
                 r.more,
-                r.cells.into_iter().map(|c| (c.count, c.games.into_iter().map(|g| g.name).collect())).collect(),
+                r.cells
+                    .into_iter()
+                    .map(|c| {
+                        let mut names: Vec<String> = c.games.into_iter().map(|g| g.name).collect();
+                        names.sort();
+                        (c.count, names)
+                    })
+                    .collect(),
             )
         })
         .collect();
@@ -378,6 +415,42 @@ fn the_shelf_counts_games_by_class_and_good_player_count() {
     );
     assert_eq!((spread.unplaced, spread.untimed, spread.short_minutes, spread.places), (1, 1, 30, 3));
     assert_eq!(vocab::CLASS_TOKENS, vocab::CLASSES.iter().map(|c| c.token).collect::<Vec<_>>());
+}
+
+#[test]
+fn a_crowded_place_draws_games_by_our_liking_then_the_bgg_rating() {
+    let mut engine = empty();
+    let pair = |name: &str, liking: &str, rating: f32| GameFields {
+        min_minutes: 20,
+        max_minutes: 20,
+        best_players: vec![2],
+        liking: liking.to_string(),
+        bgg_rating: rating,
+        ..game(name)
+    };
+    add(&mut engine, "a", pair("Loved", "love", 5.0), 1);
+    add(&mut engine, "b", pair("Fine", "ok", 9.0), 1);
+    add(&mut engine, "c", pair("Rated high", "", 8.0), 1);
+    add(&mut engine, "d", pair("Rated low", "", 4.0), 1);
+    add(&mut engine, "e", pair("Unrated", "", 0.0), 1);
+    add(&mut engine, "f", pair("Awful", "dislike", 9.5), 1);
+
+    let mut drawn = |seed: u32| -> Vec<String> {
+        let view = shelf(&mut engine, Filter { seed, ..Filter::default() });
+        assert_eq!(view.spread.rows[0].cells[0].count, 6);
+        view.spread.rows[0].cells[0].games.iter().map(|g| g.name.clone()).collect()
+    };
+    assert_eq!(drawn(7), drawn(7));
+    let draws: Vec<Vec<String>> = (0..400).map(&mut drawn).collect();
+    let times = |name: &str| draws.iter().filter(|names| names.iter().any(|n| n == name)).count();
+    assert!(draws.iter().all(|names| names.len() == 3));
+    assert!(draws.iter().any(|names| names != &draws[0]));
+    assert_eq!(times("Awful"), 0);
+    assert!(times("Loved") > times("Fine"));
+    assert!(times("Fine") > times("Rated high"));
+    assert!(times("Rated high") > times("Unrated"));
+    assert!(times("Unrated") > times("Rated low"));
+    assert!(times("Rated low") > 0);
 }
 
 #[test]
@@ -402,13 +475,15 @@ fn a_style_on_the_shelf_is_counted_among_the_games_that_fit_and_can_be_dropped()
     let counted = |view: &ShelfView| view.styles.iter().map(|s| (s.token.clone(), s.count)).collect::<Vec<_>>();
     let pair = |token: &str, count: u32| (token.to_string(), count);
     let open = shelf(&mut engine, Filter::default());
-    assert_eq!(counted(&open), [pair("euro", 1), pair("party", 2)]);
+    assert_eq!(counted(&open), [pair("euro", 1), pair("party", 2), pair(vocab::NO_STYLE, 1)]);
     let dropped = Filter { players: 6, without_styles: vec!["party".to_string()], ..Filter::default() };
     let six = shelf(&mut engine, dropped);
-    assert_eq!(counted(&six), [pair("euro", 0), pair("party", 2)]);
+    assert_eq!(counted(&six), [pair("euro", 0), pair("party", 2), pair(vocab::NO_STYLE, 0)]);
     assert!(six.rows.is_empty());
     let four = shelf(&mut engine, Filter { without_styles: vec!["party".to_string()], ..Filter::default() });
     assert_eq!(names(&four), ["Agricola", "Plain"]);
+    let only = vec!["party".to_string(), vocab::NO_STYLE.to_string()];
+    assert_eq!(names(&shelf(&mut engine, Filter { without_styles: only, ..Filter::default() })), ["Agricola"]);
 }
 
 #[test]

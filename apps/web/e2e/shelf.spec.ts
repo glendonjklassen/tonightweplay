@@ -15,14 +15,14 @@ test("a game added to the shelf is still there after a reload", async ({ page })
     await form.getByLabel("Fewest players").fill("2");
     await form.getByLabel("Most players").fill("4");
     await form.getByLabel("Subcategories").fill("Tile drafting");
-    await form.getByRole("button", { name: "We love it" }).click();
+    await form.getByRole("button", { name: "5/5" }).click();
     await form.getByRole("button", { name: "Filler" }).click();
   });
   await page.goto("/");
   await page.reload();
   const card = page.getByRole("link", { name: /Azul/ });
   await expect(card).toContainText("2–4 players");
-  await expect(card).toContainText("We love it");
+  await expect(card).toContainText("Our rating 5/5");
   await expect(page.getByText("1 of 1 games")).toBeVisible();
 });
 
@@ -106,7 +106,7 @@ test("a count marked not good is no longer offered", async ({ page }) => {
   const ruledOut = page.getByRole("group", { name: "Not good with" }).getByRole("button", { name: "2", exact: true });
   await ruledOut.click();
   await expect(ruledOut).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("link", { name: "Back to shelf" }).click();
+  await page.getByRole("link", { name: "Back to collection" }).click();
   await page.locator(".filters select").first().selectOption("2");
   await expect(page.getByRole("link", { name: /Codenames/ })).toHaveCount(0);
   await page.locator(".filters select").first().selectOption("3");
@@ -171,6 +171,8 @@ test("a style we do not want tonight is dropped from the shelf", async ({ page }
     await form.getByLabel("Style").selectOption("euro");
   });
   await page.goto("/");
+  await expect(page.getByRole("group", { name: "Styles tonight" })).toBeHidden();
+  await page.locator("summary", { hasText: "Styles tonight" }).click();
   const party = page.getByRole("group", { name: "Styles tonight" }).getByRole("button", { name: "Party (1)" });
   await expect(party).toHaveAttribute("aria-pressed", "true");
   await party.click();
@@ -178,6 +180,7 @@ test("a style we do not want tonight is dropped from the shelf", async ({ page }
   await expect(page.getByRole("link", { name: /Codenames/ })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Agricola/ })).toBeVisible();
   await expect(page.getByText("1 of 2 games")).toBeVisible();
+  await expect(page.getByText("Styles tonight · 1 dropped")).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page.getByRole("link", { name: /Codenames/ })).toBeVisible();
   await expect(party).toHaveAttribute("aria-pressed", "true");
@@ -194,4 +197,43 @@ test("a candidate for sale is marked and can be filtered", async ({ page }) => {
   await page.getByLabel("Candidates for sale").check();
   await expect(page.getByRole("link", { name: /Risk/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Azul/ })).toHaveCount(0);
+});
+
+test("a wished game is kept off the shelf until we buy it", async ({ page }) => {
+  await addGame(page, "Azul");
+  await page.goto("/#/wishlist");
+  await expect(page.getByRole("heading", { name: "The wishlist is empty" })).toBeVisible();
+  await page.getByRole("link", { name: "Add game" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Jaipur");
+  await page.getByRole("button", { name: "Save game" }).click();
+  await expect(page.getByRole("heading", { name: "Jaipur", level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: "Back to wishlist" }).click();
+  await expect(page.getByRole("link", { name: /Jaipur/ })).toBeVisible();
+  await page.goto("/#/");
+  await expect(page.getByText("1 of 1 games")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Jaipur/ })).toHaveCount(0);
+  await page.goto("/#/wishlist");
+  await page.getByRole("button", { name: "Bought Jaipur" }).click();
+  await expect(page.getByRole("status")).toHaveText("Added to the shelf");
+  await expect(page.getByRole("heading", { name: "The wishlist is empty" })).toBeVisible();
+  await page.goto("/#/");
+  await expect(page.getByText("2 of 2 games")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Jaipur/ })).toBeVisible();
+});
+
+test("coverage is an analysis on the collection", async ({ page }) => {
+  await addGame(page, "Patchwork", async (form) => {
+    await form.getByLabel("Fewest players").fill("2");
+    await form.getByLabel("Most players").fill("4");
+    await form.getByLabel("Longest time (minutes)").fill("20");
+    await form.getByRole("group", { name: "Best with" }).getByRole("button", { name: "2", exact: true }).click();
+  });
+  await page.goto("/");
+  await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Collection", "Wishlist", "Settings"]);
+  await expect(page.locator(".gaps")).toHaveCount(0);
+  await page.locator("summary", { hasText: "Coverage" }).click();
+  await expect(page.locator(".gaps").getByRole("link", { name: "Patchwork" })).toBeVisible();
+  await expect(page.locator(".gaps").getByRole("img", { name: "Empty place" })).toHaveCount(35);
+  await page.getByRole("button", { name: "Shuffle" }).click();
+  await expect(page.locator(".gaps").getByRole("link", { name: "Patchwork" })).toBeVisible();
 });

@@ -23,8 +23,8 @@ lives. `../plumbline` is the project these conventions come from.
   draws it, and owns only what the core cannot know: the clock, the window,
   input, storage.
 - **The core is pure.** It has no clock, no randomness and no storage. The
-  shell supplies every timestamp (`now`, milliseconds) and every id
-  (`crypto.randomUUID()`).
+  shell supplies every timestamp (`now`, milliseconds), every id
+  (`crypto.randomUUID()`) and every seed (`seed`, 32 bits).
 - **Use a table instead of a branch.** A style, an occasion, a liking, a sort,
   a theme or a language is a row in a table (`core::vocab`, `core::theme`,
   `core::i18n`) that code reads, never an `if` on its name.
@@ -57,18 +57,35 @@ lives. `../plumbline` is the project these conventions come from.
 - Facts about a device stay on the device and are never in a backup: the
   theme, the language, the date of the last backup and the code of the shared
   shelf live in `localStorage`.
-- The shelf is the only list. Its default sort is the BGG rating, highest
+- The shelf lists every game but the ones we wish for. Those are on the
+  Wishlist, the same list asked for one status, and "Bought it"
+  (`buyGame`) moves a game to the shelf and stamps it as added then. A
+  wished game is never offered tonight and fills no place in Coverage.
+- The shelf's styles sit in a closed section, which says how many are
+  dropped.
+- The default sort of the shelf is the BGG rating, highest
   first, with unrated games last by name. Sorted by fit, it ranks with the
   Tonight score and says why; there is no separate Tonight screen.
 - The shelf drops styles with chips, one for each style a game on the shelf
   has, counted among the games that fit the other filters. A dropped style is
-  in the filter's `withoutStyles`; a game with no style is never dropped.
+  in the filter's `withoutStyles`. Games with no style share a chip of their
+  own, whose token is empty, so the counts always add up to the list.
 - The BGG rating is typed in and stored, to one decimal from 0 to 10. The app
   never fetches it.
 - Tonight (`core::tonight`) offers games that are on the shelf, fit the player
   count, can be finished in the time given and are not disliked. The score is
   the liking, plus bonuses for the occasion, for being best at this count, for
   not having been played in 60 days and for never having been played.
+- The first screen is the Collection: the shelf and the analyses that run on
+  it. Coverage is one of them, in a closed section, and has no screen of its
+  own. An empty place in it is a gap.
+- A liking is worded as a rating out of five, never as a phrase.
+- Coverage never counts the games it leaves out. When more games fit a place
+  than there are places, the core draws them from the seed, weighted by our
+  liking (`Liking.weight`), then by the BGG rating, then `UNRATED_WEIGHT`.
+  The same seed draws the same games, the shell rolls a new one on each
+  visit and on Shuffle, and a game we dislike takes no place.
+- A liking is one of five: love, like, ok, mixed, dislike.
 - A player count in `badPlayers` is one we have ruled out: the game is never
   offered at that count and never fills a place at it.
 - A zero in a number field means "not known", and a game with an unknown
@@ -165,10 +182,20 @@ that they can move to a repository of their own.
   under that tag once it is a small JPEG, PNG or WebP that the stored shelf
   names. An image the shelf no longer names is deleted as new ones arrive. A
   tag is never kept in a device's shelf or in a backup.
+- **A read-only link carries a view code**, the hash of the shelf's code,
+  which the worker maps back once a device that holds the shelf's code asks
+  for it. A view code reads the shelf and its images and writes nothing. It
+  lasts as long as the shelf does.
+- A device that opens a read-only link is viewing: the viewed shelf is kept
+  apart from its own (`home` › `viewed`), synced on the same schedule and
+  never sent, and every control that writes is hidden until the reader
+  stops viewing. `session.write()` refuses while viewing. The view code is
+  a fact about the device, in `localStorage`.
 - The app is built with the worker's address in `SHARE_URL`. Built without
   it, the app has no sharing and asks nothing of the network.
 - The KV keys are `invite:<key>`, `shelf:<code>`, `have:<code>` (the tags
-  whose images are stored) and `image:<code>:<tag>`.
+  whose images are stored), `image:<code>:<tag>` and `view:<view code>`
+  (the shelf's code).
 - `worker/src/tonight_ffi.wasm` is copied in by `npm run pack:wasm` in
   `worker` and never tracked. `npm run invite -- new | list | remove <invite>`
   mints, lists and removes invites, given `TONIGHT_URL` and

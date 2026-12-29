@@ -19,6 +19,13 @@
 
   let confirming = $state(false);
 
+  const home = $derived(detail?.game.wished ? { href: "#/wishlist", label: "game.back.wishlist" } : { href: "#/", label: "game.back" });
+
+  function buy(): void {
+    session.write({ op: "buyGame", id, now: Date.now() });
+    session.say(t("wishlist.bought"));
+  }
+
   function toggleBad(n: number): void {
     if (!fields) return;
     const badPlayers = fields.badPlayers.includes(n) ? fields.badPlayers.filter((kept) => kept !== n) : [...fields.badPlayers, n];
@@ -36,21 +43,27 @@
   }
 
   function deleteGame(): void {
+    const back = home.href;
     session.write({ op: "deleteGame", id, now: Date.now() });
     session.say(t("game.deleted"));
-    go("/");
+    go(back.slice(1));
   }
 </script>
 
-<a class="back" href="#/">‹ {t("game.back")}</a>
+<a class="back" href={home.href}>‹ {t(home.label)}</a>
 
 {#if !detail || !fields}
   <p class="faded">{t("game.missing")}</p>
 {:else}
   <header class="bar">
     <h1>{fields.name}</h1>
-    <a class="button" href={`#/edit/${encodeURIComponent(id)}`}>{t("game.edit")}</a>
+    {#if !session.viewing}<a class="button" href={`#/edit/${encodeURIComponent(id)}`}>{t("game.edit")}</a>{/if}
   </header>
+  {#if detail.game.wished && !session.viewing}
+    <div class="actions">
+      <button class="button primary" onclick={buy}>{t("wishlist.buy")}</button>
+    </div>
+  {/if}
 
   <section class="card facts">
     {#if session.images[id]}<img class="box" src={session.images[id]} alt="" />{/if}
@@ -67,7 +80,7 @@
         .join(" · ")}
     </p>
     {#if fields.bestPlayers.length}<p class="faded">{t("game.best", { counts: fields.bestPlayers.join(", ") })}</p>{/if}
-    {#if counts.length}
+    {#if counts.length && !session.viewing}
       <fieldset class="chips">
         <legend>{t("form.bad")}</legend>
         {#each counts as n (n)}
@@ -78,7 +91,7 @@
     <div class="marks">
       {#if fields.status !== "owned"}<span class="mark">{label(session.vocab.statuses, fields.status)}</span>{/if}
       {#if fields.forSale}<span class="mark">{t("game.forSale")}</span>{/if}
-      {#if fields.liking}<span class="mark strong">{label(session.vocab.likings, fields.liking)}</span>{/if}
+      {#if fields.liking}<span class="mark strong">{t("game.ourRating", { rating: label(session.vocab.likings, fields.liking) })}</span>{/if}
       {#each fields.occasions as token (token)}<span class="mark">{label(session.vocab.occasions, token)}</span>{/each}
     </div>
     {#if fields.subcategories.length}
@@ -88,7 +101,7 @@
 
   <header class="bar">
     <h2>{t("play.title")} · {plural("count.plays", detail.game.plays)}</h2>
-    <button class="button primary" onclick={logPlay}>{t("play.log")}</button>
+    {#if !session.viewing}<button class="button primary" onclick={logPlay}>{t("play.log")}</button>{/if}
   </header>
   <p class="faded">
     {detail.game.lastPlayed ? t("game.lastPlayed", { day: stampText(detail.game.lastPlayed) }) : t("game.neverPlayed")}
@@ -102,16 +115,20 @@
       {#each detail.plays as entry (entry.id)}
         <li class="card play">
           <span>{stampText(entry.at)}</span>
-          <button class="remove" aria-label={t("play.delete", { day: stampText(entry.at) })} onclick={() => deletePlay(entry.id)}>
-            ×
-          </button>
+          {#if !session.viewing}
+            <button class="remove" aria-label={t("play.delete", { day: stampText(entry.at) })} onclick={() => deletePlay(entry.id)}>
+              ×
+            </button>
+          {/if}
         </li>
       {/each}
     </ul>
   {/if}
 
   <section class="end">
-    {#if confirming}
+    {#if session.viewing}
+      <span></span>
+    {:else if confirming}
       <p>{t("game.delete.confirm")}</p>
       <div class="actions">
         <button class="button danger" onclick={deleteGame}>{t("game.delete.yes")}</button>

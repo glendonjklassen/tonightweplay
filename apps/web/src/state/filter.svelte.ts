@@ -12,9 +12,12 @@ export const NO_FILTER: Filter = {
   forSale: false,
   sort: "rating",
   now: 0,
+  seed: 0,
 };
 
 export const EVERYTHING: Filter = { ...NO_FILTER, sort: "" };
+
+export const WISHES: Filter = { ...NO_FILTER, status: "wishlist" };
 
 export const shelfFilter = $state<Filter>({ ...NO_FILTER, withoutStyles: [] });
 

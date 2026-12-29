@@ -7,7 +7,9 @@ import { onSystemChange, paint, systemDark } from "../kit/theme";
 export const PALETTE_KEY = "tonightweplay:palette";
 const THEME_KEY = "tonightweplay:theme";
 const LANG_KEY = "tonightweplay:lang";
+const VIEW_KEY = "tonightweplay:view";
 const SHELF_KEY = "shelf";
+const VIEWED_KEY = "viewed";
 const TOAST_MS = 4000;
 
 const home = openStore<string>("tonightweplay", "home");
@@ -27,6 +29,14 @@ function stored(key: string): string {
 function remember(key: string, value: string): void {
   try {
     localStorage.setItem(key, value);
+  } catch {
+    return;
+  }
+}
+
+function forget(key: string): void {
+  try {
+    localStorage.removeItem(key);
   } catch {
     return;
   }
@@ -52,6 +62,7 @@ class Session {
   themes = $state.raw<ThemeList>({ system: "system", themes: [] });
   themeChoice = $state(stored(THEME_KEY) || "system");
   theme = $state.raw<WireTheme | null>(null);
+  viewCode = $state(stored(VIEW_KEY));
   images = $derived(this.read({ op: "images" })?.images ?? {});
   unreadable = "";
   #engine: Engine | null = null;
@@ -59,20 +70,45 @@ class Session {
   #channel = "BroadcastChannel" in globalThis ? new BroadcastChannel("tonightweplay") : null;
   #toastTimer = 0;
 
+  get viewing(): boolean {
+    return this.viewCode !== "";
+  }
+
+  get #key(): string {
+    return this.viewing ? VIEWED_KEY : SHELF_KEY;
+  }
+
+  #open(doc: string): void {
+    if (!this.#engine) return;
+    const opened = this.#engine.open(doc) || (this.viewing && this.#engine.open(""));
+    if (!opened) {
+      this.unreadable = doc;
+      this.#engine.open("");
+    }
+    this.phase = opened ? "ready" : "unreadable";
+  }
+
+  async view(code: string): Promise<void> {
+    if (!this.#engine || code === this.viewCode) return;
+    await this.#saving;
+    if (code) await home.put(VIEWED_KEY, "");
+    const doc = (await home.get(code ? VIEWED_KEY : SHELF_KEY)) ?? "";
+    this.viewCode = code;
+    if (code) remember(VIEW_KEY, code);
+    else forget(VIEW_KEY);
+    this.#open(doc);
+    this.rev += 1;
+  }
+
   async boot(): Promise<void> {
     try {
-      const [engine, doc] = await Promise.all([loadEngine(), home.get(SHELF_KEY)]);
+      const [engine, doc] = await Promise.all([loadEngine(), home.get(this.#key)]);
       this.#engine = engine;
-      const opened = engine.open(doc ?? "");
-      if (!opened) {
-        this.unreadable = doc ?? "";
-        engine.open("");
-      }
+      this.#open(doc ?? "");
       this.themes = engine.call({ op: "themes" });
       this.#paint();
       onSystemChange(() => this.#paint());
       this.setLanguage(stored(LANG_KEY));
-      this.phase = opened ? "ready" : "unreadable";
       this.#channel?.addEventListener("message", () => void this.#reload());
       void navigator.storage?.persist?.();
     } catch (error) {
@@ -119,6 +155,7 @@ class Session {
 
   write<K extends Op>(request: Ask<K>): Answers[K] {
     if (!this.#engine) throw new Error("The engine is not running");
+    if (this.viewing) throw new Error("A viewed shelf is read only");
     const answer = this.#engine.call<K>(request);
     this.#persist();
     this.rev += 1;
@@ -142,8 +179,9 @@ class Session {
   #persist(): void {
     if (!this.#engine) return;
     const { doc } = this.#engine.call({ op: "export" });
+    const key = this.#key;
     this.#saving = this.#saving
-      .then(() => home.put(SHELF_KEY, doc))
+      .then(() => home.put(key, doc))
       .then(
         () => this.#channel?.postMessage("changed"),
         (error: unknown) => this.say(t("save.failed", { reason: reasonOf(error) })),
@@ -151,8 +189,9 @@ class Session {
   }
 
   async #reload(): Promise<void> {
-    const doc = await home.get(SHELF_KEY);
-    if (this.#engine?.open(doc ?? "")) this.rev += 1;
+    const key = this.#key;
+    const doc = await home.get(key);
+    if (key === this.#key && this.#engine?.open(doc ?? "")) this.rev += 1;
   }
 
   say(text: string): void {

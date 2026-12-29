@@ -48,6 +48,7 @@ class Refusal extends Error {
 const inviteKey = (key: string): string => `invite:${key}`;
 const shelfKey = (code: string): string => `shelf:${code}`;
 const haveKey = (code: string): string => `have:${code}`;
+const viewKey = (view: string): string => `view:${view}`;
 const imagePrefix = (code: string): string => `image:${code}:`;
 const imageKey = (code: string, tag: string): string => `${imagePrefix(code)}${tag.replace("#", "")}`;
 
@@ -65,6 +66,13 @@ function bearer(request: Request): string {
 
 async function digest(text: string): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+}
+
+async function viewOf(code: string): Promise<string> {
+  const bytes = (await digest(viewKey(code))).subarray(0, KEY_BYTES);
+  return btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_");
 }
 
 async function requireAdmin(request: Request, env: Env): Promise<void> {
@@ -130,7 +138,11 @@ async function removeInvite(env: Env, invite: string): Promise<object> {
     const images = await env.SHELVES.list({ prefix: imagePrefix(record.shelf), limit: SWEEP });
     await Promise.all(images.keys.map(({ name }) => env.SHELVES.delete(name)));
     if (!images.list_complete) return { done: false };
-    await Promise.all([env.SHELVES.delete(haveKey(record.shelf)), env.SHELVES.delete(shelfKey(record.shelf))]);
+    await Promise.all([
+      env.SHELVES.delete(viewKey(await viewOf(record.shelf))),
+      env.SHELVES.delete(haveKey(record.shelf)),
+      env.SHELVES.delete(shelfKey(record.shelf)),
+    ]);
   }
   await env.SHELVES.delete(inviteKey(invite));
   return { done: true };
@@ -156,6 +168,19 @@ async function createShelf(request: Request, env: Env): Promise<object> {
 async function getShelf(env: Env, code: string): Promise<object> {
   const [shelf, have] = await Promise.all([readShelf(env, code), readHave(env, code)]);
   return { doc: shelf.doc, have };
+}
+
+async function openView(env: Env, code: string): Promise<object> {
+  await readShelf(env, code);
+  const view = await viewOf(code);
+  await env.SHELVES.put(viewKey(view), code);
+  return { view };
+}
+
+async function viewedCode(env: Env, view: string | undefined): Promise<string> {
+  const code = await env.SHELVES.get(viewKey(shelfCode(view)));
+  if (code === null) throw new Refusal(404, "notFound");
+  return code;
 }
 
 async function putShelf(request: Request, env: Env, code: string): Promise<object> {
@@ -215,8 +240,14 @@ async function route(request: Request, env: Env): Promise<object> {
     const code = shelfCode(first);
     if (method === "GET" && !second) return getShelf(env, code);
     if (method === "PUT" && !second) return putShelf(request, env, code);
+    if (method === "POST" && second === "view" && !third) return openView(env, code);
     if (method === "PUT" && second === "images" && !third) return putImages(request, env, code);
     if (method === "GET" && second === "images") return getImage(env, code, third);
+  }
+  if (head === "views" && method === "GET") {
+    const code = await viewedCode(env, first);
+    if (!second) return getShelf(env, code);
+    if (second === "images") return getImage(env, code, third);
   }
   throw new Refusal(404, "notFound");
 }

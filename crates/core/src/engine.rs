@@ -195,6 +195,14 @@ impl Engine {
         Ok(Saved { id })
     }
 
+    fn buy_game(&mut self, id: String, now: i64) -> Result<Saved, Fault> {
+        let game = self.shelf.games.iter_mut().find(|g| g.id == id).ok_or(Fault::NotFound)?;
+        game.fields.status = vocab::DEFAULT_STATUS.to_string();
+        game.added = now;
+        game.edited = now;
+        Ok(Saved { id })
+    }
+
     fn log_play(&mut self, id: String, game_id: String, now: i64) -> Result<Saved, Fault> {
         if id.is_empty() || self.shelf.plays.iter().any(|p| p.id == id) {
             return Err(Fault::BadRequest);
@@ -252,6 +260,7 @@ impl Engine {
             Request::Images => Ok(Answer::Images(view::images(&self.shelf))),
             Request::SaveGame { id, fields, now } => self.save_game(id, fields, now).map(Answer::Saved),
             Request::DeleteGame { id, now } => self.delete_game(id, now).map(Answer::Saved),
+            Request::BuyGame { id, now } => self.buy_game(id, now).map(Answer::Saved),
             Request::LogPlay { id, game_id, now } => self.log_play(id, game_id, now).map(Answer::Saved),
             Request::DeletePlay { id, now } => self.delete_play(id, now).map(Answer::Saved),
             Request::Tonight { ask } => Ok(Answer::Tonight(tonight::picks(&self.shelf, &ask))),

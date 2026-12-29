@@ -30,6 +30,7 @@ pub fn wire_game(game: &Game, tally: Option<&Tally>) -> WireGame {
         fields: game.fields.clone(),
         plays: game.fields.plays_before.saturating_add(tally.map_or(0, |t| t.plays)),
         last_played: tally.map_or(0, |t| t.last),
+        wished: game.fields.status == vocab::WISHLIST_STATUS,
         added: game.added,
         edited: game.edited,
     }
@@ -49,10 +50,18 @@ fn holds(list: &[String], needle: &str) -> bool {
     list.iter().any(|item| item.to_lowercase().contains(needle))
 }
 
+pub fn listed(fields: &GameFields, status: &str) -> bool {
+    if status.is_empty() {
+        fields.status != vocab::WISHLIST_STATUS
+    } else {
+        fields.status == status
+    }
+}
+
 fn matches(game: &WireGame, filter: &Filter, needle: &str) -> bool {
     let fields = &game.fields;
     let text = needle.is_empty() || fields.name.to_lowercase().contains(needle) || holds(&fields.subcategories, needle);
-    text && (filter.status.is_empty() || fields.status == filter.status)
+    text && listed(fields, &filter.status)
         && (filter.style.is_empty() || fields.style == filter.style)
         && (filter.liking.is_empty() || fields.liking == filter.liking)
         && (filter.occasion.is_empty() || fields.occasions.contains(&filter.occasion))
@@ -114,13 +123,15 @@ fn facets<'a>(lists: impl Iterator<Item = &'a Vec<String>>) -> Vec<Facet> {
     out
 }
 
-fn style_counts(shelf: &Shelf, fitting: &[WireGame]) -> Vec<StyleCount> {
+fn style_counts(shelf: &Shelf, status: &str, fitting: &[WireGame]) -> Vec<StyleCount> {
     vocab::STYLES
         .iter()
-        .filter(|style| shelf.games.iter().any(|game| game.fields.style == **style))
+        .copied()
+        .chain(std::iter::once(vocab::NO_STYLE))
+        .filter(|style| shelf.games.iter().any(|game| listed(&game.fields, status) && game.fields.style == *style))
         .map(|style| StyleCount {
             token: style.to_string(),
-            count: fitting.iter().filter(|game| game.fields.style == *style).count() as u32,
+            count: fitting.iter().filter(|game| game.fields.style == style).count() as u32,
         })
         .collect()
 }
@@ -144,15 +155,47 @@ pub fn good_counts(fields: &GameFields) -> BTreeSet<u8> {
     counts
 }
 
-fn by_shelf_liking(a: &&Game, b: &&Game) -> Ordering {
-    let rank = |game: &Game| vocab::liking_score(&game.fields.liking).unwrap_or(-1);
-    rank(b)
-        .cmp(&rank(a))
-        .then_with(|| a.fields.name.to_lowercase().cmp(&b.fields.name.to_lowercase()))
-        .then_with(|| a.id.cmp(&b.id))
+pub fn place_weight(fields: &GameFields) -> u32 {
+    match vocab::liking(&fields.liking) {
+        Some(found) => found.weight,
+        None if fields.bgg_rating > 0.0 => (fields.bgg_rating * vocab::RATING_STEPS).round() as u32,
+        None => vocab::UNRATED_WEIGHT,
+    }
 }
 
-pub fn spread(shelf: &Shelf) -> Spread {
+const ROLL_STEP: u64 = 0x9e37_79b9_7f4a_7c15;
+const ROLL_FIRST: u64 = 0xbf58_476d_1ce4_e5b9;
+const ROLL_SECOND: u64 = 0x94d0_49bb_1331_11eb;
+
+fn roll(state: &mut u64) -> u64 {
+    *state = state.wrapping_add(ROLL_STEP);
+    let mixed = (*state ^ (*state >> 30)).wrapping_mul(ROLL_FIRST);
+    let mixed = (mixed ^ (mixed >> 27)).wrapping_mul(ROLL_SECOND);
+    mixed ^ (mixed >> 31)
+}
+
+fn draw<'a>(games: &[&'a Game], places: usize, mut state: u64) -> Vec<&'a Game> {
+    let mut pool: Vec<(&Game, u64)> = games
+        .iter()
+        .map(|game| (*game, u64::from(place_weight(&game.fields))))
+        .filter(|(_, weight)| *weight > 0)
+        .collect();
+    pool.sort_by(|a, b| a.0.id.cmp(&b.0.id));
+    let mut drawn = Vec::new();
+    while drawn.len() < places && !pool.is_empty() {
+        let total: u64 = pool.iter().map(|(_, weight)| weight).sum();
+        let mut at = roll(&mut state) % total;
+        let found = pool.iter().position(|(_, weight)| {
+            let here = at < *weight;
+            at = at.saturating_sub(*weight);
+            here
+        });
+        drawn.push(pool.remove(found.unwrap_or(0)).0);
+    }
+    drawn
+}
+
+pub fn spread(shelf: &Shelf, seed: u32) -> Spread {
     let empty = || vec![Vec::new(); vocab::CLASSES.len()];
     let mut rows: BTreeMap<u8, Vec<Vec<&Game>>> =
         (SPREAD_FIRST..=SPREAD_LAST).map(|players| (players, empty())).collect();
@@ -171,11 +214,14 @@ pub fn spread(shelf: &Shelf) -> Spread {
             rows.entry(players).or_insert_with(empty)[class].push(game);
         }
     }
-    let cell = |mut games: Vec<&Game>| {
-        games.sort_by(by_shelf_liking);
+    let cell = |players: u8, class: usize, games: Vec<&Game>| {
+        let state = u64::from(seed) ^ (u64::from(players) << 32) ^ ((class as u64) << 40);
         SpreadCell {
             count: games.len() as u32,
-            games: games.iter().map(|g| SpreadGame { id: g.id.clone(), name: g.fields.name.clone() }).collect(),
+            games: draw(&games, usize::from(SPREAD_PLACES), state)
+                .iter()
+                .map(|g| SpreadGame { id: g.id.clone(), name: g.fields.name.clone() })
+                .collect(),
         }
     };
     Spread {
@@ -184,7 +230,7 @@ pub fn spread(shelf: &Shelf) -> Spread {
             .map(|(players, cells)| SpreadRow {
                 players,
                 more: players == SPREAD_LAST,
-                cells: cells.into_iter().map(cell).collect(),
+                cells: cells.into_iter().enumerate().map(|(class, games)| cell(players, class, games)).collect(),
             })
             .collect(),
         unplaced,
@@ -206,7 +252,7 @@ pub fn shelf_view(shelf: &Shelf, filter: &Filter) -> ShelfView {
         .map(|game| wire_game(game, counts.get(game.id.as_str())))
         .filter(|game| matches(game, filter, &needle))
         .collect();
-    let styles = style_counts(shelf, &fitting);
+    let styles = style_counts(shelf, &filter.status, &fitting);
     let mut games: Vec<WireGame> =
         fitting.into_iter().filter(|game| !filter.without_styles.contains(&game.fields.style)).collect();
     let compare = ORDERS.iter().find(|o| o.token == filter.sort).map_or(by_name as fn(&_, &_) -> _, |o| o.compare);
@@ -223,11 +269,12 @@ pub fn shelf_view(shelf: &Shelf, filter: &Filter) -> ShelfView {
     }
     ShelfView {
         rows: scored.into_iter().map(|(_, row)| row).collect(),
+        listed: shelf.games.iter().filter(|game| listed(&game.fields, &filter.status)).count() as u32,
         total: shelf.games.len() as u32,
         plays: shelf.plays.len() as u32,
         styles,
         subcategories: facets(shelf.games.iter().map(|g| &g.fields.subcategories)),
-        spread: spread(shelf),
+        spread: spread(shelf, filter.seed),
     }
 }
 

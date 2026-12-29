@@ -1,11 +1,14 @@
 pub struct Liking {
     pub token: &'static str,
     pub score: Option<i32>,
+    pub weight: u32,
 }
 
 pub const DEFAULT_STATUS: &str = "owned";
 
-pub const STATUSES: &[&str] = &["owned", "wishlist", "gone"];
+pub const WISHLIST_STATUS: &str = "wishlist";
+
+pub const STATUSES: &[&str] = &[DEFAULT_STATUS, WISHLIST_STATUS, "gone"];
 
 pub const STYLES: &[&str] = &[
     "euro",
@@ -23,16 +26,21 @@ pub const STYLES: &[&str] = &[
     "other",
 ];
 
+pub const NO_STYLE: &str = "";
+
 pub const UNRATED_SCORE: i32 = 10;
 
 pub const LIKINGS: &[Liking] = &[
-    Liking { token: "love", score: Some(30) },
-    Liking { token: "like", score: Some(20) },
-    Liking { token: "mixed", score: Some(0) },
-    Liking { token: "dislike", score: None },
+    Liking { token: "love", score: Some(30), weight: 400 },
+    Liking { token: "like", score: Some(20), weight: 200 },
+    Liking { token: "ok", score: Some(10), weight: 100 },
+    Liking { token: "mixed", score: Some(0), weight: 40 },
+    Liking { token: "dislike", score: None, weight: 0 },
 ];
 
-pub const LIKING_TOKENS: &[&str] = &["love", "like", "mixed", "dislike"];
+pub const LIKING_TOKENS: &[&str] = &["love", "like", "ok", "mixed", "dislike"];
+
+pub const UNRATED_WEIGHT: u32 = 50;
 
 pub const OCCASIONS: &[&str] = &["filler", "main", "pair", "party", "newcomers", "kids", "weeknight"];
 

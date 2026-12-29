@@ -21,6 +21,7 @@ export interface Answers {
   images: W.Images;
   saveGame: W.Saved;
   deleteGame: W.Saved;
+  buyGame: W.Saved;
   logPlay: W.Saved;
   deletePlay: W.Saved;
   tonight: W.Tonight;
