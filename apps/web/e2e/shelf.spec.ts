@@ -221,7 +221,7 @@ test("a wished game is kept off the shelf until we buy it", async ({ page }) => 
   await expect(page.getByRole("link", { name: /Jaipur/ })).toBeVisible();
 });
 
-test("gaps are an analysis on the collection", async ({ page }) => {
+test("coverage is an analysis on the collection", async ({ page }) => {
   await addGame(page, "Patchwork", async (form) => {
     await form.getByLabel("Fewest players").fill("2");
     await form.getByLabel("Most players").fill("4");
@@ -231,7 +231,7 @@ test("gaps are an analysis on the collection", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Collection", "Wishlist", "Settings"]);
   await expect(page.locator(".gaps")).toHaveCount(0);
-  await page.locator("summary", { hasText: "Gaps" }).click();
+  await page.locator("summary", { hasText: "Coverage" }).click();
   await expect(page.locator(".gaps").getByRole("link", { name: "Patchwork" })).toBeVisible();
   await expect(page.locator(".gaps").getByRole("img", { name: "Empty place" })).toHaveCount(35);
   await page.getByRole("button", { name: "Shuffle" }).click();

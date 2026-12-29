@@ -60,7 +60,7 @@ lives. `../plumbline` is the project these conventions come from.
 - The shelf lists every game but the ones we wish for. Those are on the
   Wishlist, the same list asked for one status, and "Bought it"
   (`buyGame`) moves a game to the shelf and stamps it as added then. A
-  wished game is never offered tonight and fills no place in Gaps.
+  wished game is never offered tonight and fills no place in Coverage.
 - The shelf's styles sit in a closed section, which says how many are
   dropped.
 - The default sort of the shelf is the BGG rating, highest
@@ -77,9 +77,10 @@ lives. `../plumbline` is the project these conventions come from.
   the liking, plus bonuses for the occasion, for being best at this count, for
   not having been played in 60 days and for never having been played.
 - The first screen is the Collection: the shelf and the analyses that run on
-  it. Gaps is one of them, in a closed section, and has no screen of its own.
+  it. Coverage is one of them, in a closed section, and has no screen of its
+  own. An empty place in it is a gap.
 - A liking is worded as a rating out of five, never as a phrase.
-- Gaps never counts the games it leaves out. When more games fit a place
+- Coverage never counts the games it leaves out. When more games fit a place
   than there are places, the core draws them from the seed, weighted by our
   liking (`Liking.weight`), then by the BGG rating, then `UNRATED_WEIGHT`.
   The same seed draws the same games, the shell rolls a new one on each

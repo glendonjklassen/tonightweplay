@@ -188,7 +188,7 @@
   "spread.players.one": "{n} player",
   "spread.players.other": "{n} players",
   "spread.shuffle": "Shuffle",
-  "spread.title": "Gaps",
+  "spread.title": "Coverage",
   "spread.unplaced.one": "{n} game has no best player count.",
   "spread.unplaced.other": "{n} games have no best player count.",
   "spread.untimed.one": "{n} game has no playing time.",
