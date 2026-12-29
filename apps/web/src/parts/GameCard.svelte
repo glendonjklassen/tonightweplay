@@ -17,7 +17,7 @@
       fields.forSale && t("game.forSale"),
       ...(reasons.length
         ? reasons.map((token) => label(session.vocab.reasons, token))
-        : [fields.liking && label(session.vocab.likings, fields.liking), ...fields.occasions.map((token) => label(session.vocab.occasions, token))]),
+        : [fields.liking && t("game.ourRating", { rating: label(session.vocab.likings, fields.liking) }), ...fields.occasions.map((token) => label(session.vocab.occasions, token))]),
     ].filter((mark): mark is string => !!mark),
   );
 </script>

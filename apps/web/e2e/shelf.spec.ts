@@ -15,14 +15,14 @@ test("a game added to the shelf is still there after a reload", async ({ page })
     await form.getByLabel("Fewest players").fill("2");
     await form.getByLabel("Most players").fill("4");
     await form.getByLabel("Subcategories").fill("Tile drafting");
-    await form.getByRole("button", { name: "We love it" }).click();
+    await form.getByRole("button", { name: "5/5" }).click();
     await form.getByRole("button", { name: "Filler" }).click();
   });
   await page.goto("/");
   await page.reload();
   const card = page.getByRole("link", { name: /Azul/ });
   await expect(card).toContainText("2–4 players");
-  await expect(card).toContainText("We love it");
+  await expect(card).toContainText("Our rating 5/5");
   await expect(page.getByText("1 of 1 games")).toBeVisible();
 });
 
@@ -106,7 +106,7 @@ test("a count marked not good is no longer offered", async ({ page }) => {
   const ruledOut = page.getByRole("group", { name: "Not good with" }).getByRole("button", { name: "2", exact: true });
   await ruledOut.click();
   await expect(ruledOut).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("link", { name: "Back to shelf" }).click();
+  await page.getByRole("link", { name: "Back to collection" }).click();
   await page.locator(".filters select").first().selectOption("2");
   await expect(page.getByRole("link", { name: /Codenames/ })).toHaveCount(0);
   await page.locator(".filters select").first().selectOption("3");
@@ -219,4 +219,21 @@ test("a wished game is kept off the shelf until we buy it", async ({ page }) => 
   await page.goto("/#/");
   await expect(page.getByText("2 of 2 games")).toBeVisible();
   await expect(page.getByRole("link", { name: /Jaipur/ })).toBeVisible();
+});
+
+test("gaps are an analysis on the collection", async ({ page }) => {
+  await addGame(page, "Patchwork", async (form) => {
+    await form.getByLabel("Fewest players").fill("2");
+    await form.getByLabel("Most players").fill("4");
+    await form.getByLabel("Longest time (minutes)").fill("20");
+    await form.getByRole("group", { name: "Best with" }).getByRole("button", { name: "2", exact: true }).click();
+  });
+  await page.goto("/");
+  await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Collection", "Wishlist", "Settings"]);
+  await expect(page.locator(".gaps")).toHaveCount(0);
+  await page.locator("summary", { hasText: "Gaps" }).click();
+  await expect(page.locator(".gaps").getByRole("link", { name: "Patchwork" })).toBeVisible();
+  await expect(page.locator(".gaps").getByRole("img", { name: "Empty place" })).toHaveCount(35);
+  await page.getByRole("button", { name: "Shuffle" }).click();
+  await expect(page.locator(".gaps").getByRole("link", { name: "Patchwork" })).toBeVisible();
 });

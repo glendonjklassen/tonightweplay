@@ -76,6 +76,9 @@ lives. `../plumbline` is the project these conventions come from.
   count, can be finished in the time given and are not disliked. The score is
   the liking, plus bonuses for the occasion, for being best at this count, for
   not having been played in 60 days and for never having been played.
+- The first screen is the Collection: the shelf and the analyses that run on
+  it. Gaps is one of them, in a closed section, and has no screen of its own.
+- A liking is worded as a rating out of five, never as a phrase.
 - Gaps never counts the games it leaves out. When more games fit a place
   than there are places, the core draws them from the seed, weighted by our
   liking (`Liking.weight`), then by the BGG rating, then `UNRATED_WEIGHT`.

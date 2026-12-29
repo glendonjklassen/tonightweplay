@@ -7,7 +7,6 @@
   import { share } from "./state/share.svelte";
   import GameForm from "./screens/GameForm.svelte";
   import GameScreen from "./screens/GameScreen.svelte";
-  import GapsScreen from "./screens/GapsScreen.svelte";
   import JoinScreen from "./screens/JoinScreen.svelte";
   import SettingsScreen from "./screens/SettingsScreen.svelte";
   import ShelfScreen from "./screens/ShelfScreen.svelte";
@@ -19,7 +18,6 @@
   const TABS = [
     { screen: "shelf", href: "#/", label: "nav.shelf" },
     { screen: "wishlist", href: "#/wishlist", label: "nav.wishlist" },
-    { screen: "gaps", href: "#/gaps", label: "nav.gaps" },
     { screen: "settings", href: "#/settings", label: "nav.settings" },
   ] as const;
 
@@ -68,9 +66,7 @@
         <button class="button" onclick={stopViewing}>{t("view.stop")}</button>
       </aside>
     {/if}
-    {#if at.screen === "gaps"}
-      <GapsScreen />
-    {:else if at.screen === "settings"}
+    {#if at.screen === "settings"}
       <SettingsScreen />
     {:else if at.screen === "wishlist"}
       <WishlistScreen />

@@ -3,12 +3,14 @@
   import { label } from "../lib/format";
   import Chips from "../parts/Chips.svelte";
   import GameCard from "../parts/GameCard.svelte";
+  import Gaps from "../parts/Gaps.svelte";
   import TermSelect from "../parts/TermSelect.svelte";
   import { clearFilter, filtering, shelfFilter } from "../state/filter.svelte";
   import { session } from "../state/session.svelte";
 
   const PLAYER_COUNTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   const TIMES = [15, 30, 45, 60, 90, 120, 180];
+  let gapsOpen = $state(false);
   const view = $derived(session.read({ op: "shelf", filter: { ...shelfFilter, now: Date.now() } }));
   const styles = $derived(
     (view?.styles ?? []).map((style) => ({
@@ -81,6 +83,10 @@
         <span>{t("filter.forSale")}</span>
       </label>
     </div>
+  </details>
+  <details class="more" bind:open={gapsOpen}>
+    <summary>{t("spread.title")}</summary>
+    {#if gapsOpen}<Gaps />{/if}
   </details>
   <p class="count faded">
     {t("shelf.count", { shown: view.rows.length, total: view.listed })}

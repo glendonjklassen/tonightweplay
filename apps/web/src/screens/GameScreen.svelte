@@ -91,7 +91,7 @@
     <div class="marks">
       {#if fields.status !== "owned"}<span class="mark">{label(session.vocab.statuses, fields.status)}</span>{/if}
       {#if fields.forSale}<span class="mark">{t("game.forSale")}</span>{/if}
-      {#if fields.liking}<span class="mark strong">{label(session.vocab.likings, fields.liking)}</span>{/if}
+      {#if fields.liking}<span class="mark strong">{t("game.ourRating", { rating: label(session.vocab.likings, fields.liking) })}</span>{/if}
       {#each fields.occasions as token (token)}<span class="mark">{label(session.vocab.occasions, token)}</span>{/each}
     </div>
     {#if fields.subcategories.length}
