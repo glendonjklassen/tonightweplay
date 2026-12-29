@@ -18,7 +18,7 @@ export type Pick = { game: WireGame, score: number, reasons: Array<string>, };
 
 export type QrPicture = { size: number, quiet: number, path: string, };
 
-export type Request = { "op": "catalog", chosen: string, device: string, } | { "op": "themes" } | { "op": "theme", choice: string, systemDark: boolean, } | { "op": "vocab", lang: string, } | { "op": "shelf", filter: Filter, } | { "op": "game", id: string, } | { "op": "images" } | { "op": "saveGame", id: string, fields: GameFields, now: number, } | { "op": "deleteGame", id: string, now: number, } | { "op": "logPlay", id: string, gameId: string, now: number, } | { "op": "deletePlay", id: string, now: number, } | { "op": "tonight", ask: Ask, } | { "op": "export" } | { "op": "restore", doc: string, mode: string, } | { "op": "qrCode", text: string, } | { "op": "shareImage", image: string, } | { "op": "shareStore", stored: string, incoming: string, now: number, } | { "op": "sharePlan", remote: string, } | { "op": "shareMerge", remote: string, images: { [key in string]: string }, have: Array<string>, };
+export type Request = { "op": "catalog", chosen: string, device: string, } | { "op": "themes" } | { "op": "theme", choice: string, systemDark: boolean, } | { "op": "vocab", lang: string, } | { "op": "shelf", filter: Filter, } | { "op": "game", id: string, } | { "op": "images" } | { "op": "saveGame", id: string, fields: GameFields, now: number, } | { "op": "deleteGame", id: string, now: number, } | { "op": "buyGame", id: string, now: number, } | { "op": "logPlay", id: string, gameId: string, now: number, } | { "op": "deletePlay", id: string, now: number, } | { "op": "tonight", ask: Ask, } | { "op": "export" } | { "op": "restore", doc: string, mode: string, } | { "op": "qrCode", text: string, } | { "op": "shareImage", image: string, } | { "op": "shareStore", stored: string, incoming: string, now: number, } | { "op": "sharePlan", remote: string, } | { "op": "shareMerge", remote: string, images: { [key in string]: string }, have: Array<string>, };
 
 export type Restored = { gamesAdded: number, gamesUpdated: number, gamesRemoved: number, playsAdded: number, playsUpdated: number, playsRemoved: number, games: number, plays: number, };
 
@@ -30,7 +30,7 @@ export type SharePlan = { fetch: Array<string>, };
 
 export type ShelfRow = { game: WireGame, reasons: Array<string>, };
 
-export type ShelfView = { rows: Array<ShelfRow>, total: number, plays: number, styles: Array<StyleCount>, subcategories: Array<Facet>, spread: Spread, };
+export type ShelfView = { rows: Array<ShelfRow>, listed: number, total: number, plays: number, styles: Array<StyleCount>, subcategories: Array<Facet>, spread: Spread, };
 
 export type Spread = { rows: Array<SpreadRow>, unplaced: number, untimed: number, shortMinutes: number, places: number, };
 
@@ -56,7 +56,7 @@ export type Vocab = { format: string, statuses: Array<WireTerm>, styles: Array<W
 
 export type WireError = { code: string, field: string, };
 
-export type WireGame = { id: string, fields: GameFields, plays: number, lastPlayed: number, added: number, edited: number, };
+export type WireGame = { id: string, fields: GameFields, plays: number, lastPlayed: number, wished: boolean, added: number, edited: number, };
 
 export type WireLanguage = { code: string, endonym: string, rtl: boolean, };
 

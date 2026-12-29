@@ -171,6 +171,8 @@ test("a style we do not want tonight is dropped from the shelf", async ({ page }
     await form.getByLabel("Style").selectOption("euro");
   });
   await page.goto("/");
+  await expect(page.getByRole("group", { name: "Styles tonight" })).toBeHidden();
+  await page.locator("summary", { hasText: "Styles tonight" }).click();
   const party = page.getByRole("group", { name: "Styles tonight" }).getByRole("button", { name: "Party (1)" });
   await expect(party).toHaveAttribute("aria-pressed", "true");
   await party.click();
@@ -178,6 +180,7 @@ test("a style we do not want tonight is dropped from the shelf", async ({ page }
   await expect(page.getByRole("link", { name: /Codenames/ })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Agricola/ })).toBeVisible();
   await expect(page.getByText("1 of 2 games")).toBeVisible();
+  await expect(page.getByText("Styles tonight · 1 dropped")).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page.getByRole("link", { name: /Codenames/ })).toBeVisible();
   await expect(party).toHaveAttribute("aria-pressed", "true");
@@ -194,4 +197,26 @@ test("a candidate for sale is marked and can be filtered", async ({ page }) => {
   await page.getByLabel("Candidates for sale").check();
   await expect(page.getByRole("link", { name: /Risk/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Azul/ })).toHaveCount(0);
+});
+
+test("a wished game is kept off the shelf until we buy it", async ({ page }) => {
+  await addGame(page, "Azul");
+  await page.goto("/#/wishlist");
+  await expect(page.getByRole("heading", { name: "The wishlist is empty" })).toBeVisible();
+  await page.getByRole("link", { name: "Add game" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Jaipur");
+  await page.getByRole("button", { name: "Save game" }).click();
+  await expect(page.getByRole("heading", { name: "Jaipur", level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: "Back to wishlist" }).click();
+  await expect(page.getByRole("link", { name: /Jaipur/ })).toBeVisible();
+  await page.goto("/#/");
+  await expect(page.getByText("1 of 1 games")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Jaipur/ })).toHaveCount(0);
+  await page.goto("/#/wishlist");
+  await page.getByRole("button", { name: "Bought Jaipur" }).click();
+  await expect(page.getByRole("status")).toHaveText("Added to the shelf");
+  await expect(page.getByRole("heading", { name: "The wishlist is empty" })).toBeVisible();
+  await page.goto("/#/");
+  await expect(page.getByText("2 of 2 games")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Jaipur/ })).toBeVisible();
 });

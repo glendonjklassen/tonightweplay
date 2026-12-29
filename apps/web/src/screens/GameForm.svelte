@@ -10,7 +10,7 @@
   import { EVERYTHING } from "../state/filter.svelte";
   import { session, wordFault } from "../state/session.svelte";
 
-  let { id = "" }: { id?: string } = $props();
+  let { id = "", status = "" }: { id?: string; status?: string } = $props();
 
   const WEIGHTS = [1, 2, 3, 4, 5];
   const MOST_COUNTS = 12;
@@ -20,7 +20,7 @@
     if (existing) return structuredClone(existing.game.fields);
     return {
       name: "",
-      status: "owned",
+      status: status || "owned",
       minPlayers: 0,
       maxPlayers: 0,
       bestPlayers: [],
@@ -41,6 +41,8 @@
 
   let fields = $state<GameFields>(start());
   let problem = $state("");
+
+  const cancel = $derived(id ? `#/game/${encodeURIComponent(id)}` : status ? `#/${encodeURIComponent(status)}` : "#/");
 
   const facets = $derived(session.read({ op: "shelf", filter: EVERYTHING }));
   const counts = $derived.by(() => {
@@ -71,7 +73,7 @@
   }
 </script>
 
-<a class="back" href={id ? `#/game/${encodeURIComponent(id)}` : "#/"}>‹ {t("common.cancel")}</a>
+<a class="back" href={cancel}>‹ {t("common.cancel")}</a>
 <header class="bar">
   <h1>{id ? t("form.edit") : t("form.new")}</h1>
 </header>

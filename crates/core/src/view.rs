@@ -30,6 +30,7 @@ pub fn wire_game(game: &Game, tally: Option<&Tally>) -> WireGame {
         fields: game.fields.clone(),
         plays: game.fields.plays_before.saturating_add(tally.map_or(0, |t| t.plays)),
         last_played: tally.map_or(0, |t| t.last),
+        wished: game.fields.status == vocab::WISHLIST_STATUS,
         added: game.added,
         edited: game.edited,
     }
@@ -49,10 +50,18 @@ fn holds(list: &[String], needle: &str) -> bool {
     list.iter().any(|item| item.to_lowercase().contains(needle))
 }
 
+pub fn listed(fields: &GameFields, status: &str) -> bool {
+    if status.is_empty() {
+        fields.status != vocab::WISHLIST_STATUS
+    } else {
+        fields.status == status
+    }
+}
+
 fn matches(game: &WireGame, filter: &Filter, needle: &str) -> bool {
     let fields = &game.fields;
     let text = needle.is_empty() || fields.name.to_lowercase().contains(needle) || holds(&fields.subcategories, needle);
-    text && (filter.status.is_empty() || fields.status == filter.status)
+    text && listed(fields, &filter.status)
         && (filter.style.is_empty() || fields.style == filter.style)
         && (filter.liking.is_empty() || fields.liking == filter.liking)
         && (filter.occasion.is_empty() || fields.occasions.contains(&filter.occasion))
@@ -114,13 +123,15 @@ fn facets<'a>(lists: impl Iterator<Item = &'a Vec<String>>) -> Vec<Facet> {
     out
 }
 
-fn style_counts(shelf: &Shelf, fitting: &[WireGame]) -> Vec<StyleCount> {
+fn style_counts(shelf: &Shelf, status: &str, fitting: &[WireGame]) -> Vec<StyleCount> {
     vocab::STYLES
         .iter()
-        .filter(|style| shelf.games.iter().any(|game| game.fields.style == **style))
+        .copied()
+        .chain(std::iter::once(vocab::NO_STYLE))
+        .filter(|style| shelf.games.iter().any(|game| listed(&game.fields, status) && game.fields.style == *style))
         .map(|style| StyleCount {
             token: style.to_string(),
-            count: fitting.iter().filter(|game| game.fields.style == *style).count() as u32,
+            count: fitting.iter().filter(|game| game.fields.style == style).count() as u32,
         })
         .collect()
 }
@@ -206,7 +217,7 @@ pub fn shelf_view(shelf: &Shelf, filter: &Filter) -> ShelfView {
         .map(|game| wire_game(game, counts.get(game.id.as_str())))
         .filter(|game| matches(game, filter, &needle))
         .collect();
-    let styles = style_counts(shelf, &fitting);
+    let styles = style_counts(shelf, &filter.status, &fitting);
     let mut games: Vec<WireGame> =
         fitting.into_iter().filter(|game| !filter.without_styles.contains(&game.fields.style)).collect();
     let compare = ORDERS.iter().find(|o| o.token == filter.sort).map_or(by_name as fn(&_, &_) -> _, |o| o.compare);
@@ -223,6 +234,7 @@ pub fn shelf_view(shelf: &Shelf, filter: &Filter) -> ShelfView {
     }
     ShelfView {
         rows: scored.into_iter().map(|(_, row)| row).collect(),
+        listed: shelf.games.iter().filter(|game| listed(&game.fields, &filter.status)).count() as u32,
         total: shelf.games.len() as u32,
         plays: shelf.plays.len() as u32,
         styles,

@@ -17,6 +17,7 @@ pub enum Request {
     Images,
     SaveGame { id: String, fields: GameFields, now: i64 },
     DeleteGame { id: String, now: i64 },
+    BuyGame { id: String, now: i64 },
     LogPlay { id: String, game_id: String, now: i64 },
     DeletePlay { id: String, now: i64 },
     Tonight { ask: Ask },
@@ -122,6 +123,7 @@ pub struct WireGame {
     pub fields: GameFields,
     pub plays: u32,
     pub last_played: i64,
+    pub wished: bool,
     pub added: i64,
     pub edited: i64,
 }
@@ -164,6 +166,7 @@ pub struct StyleCount {
 #[serde(rename_all = "camelCase")]
 pub struct ShelfView {
     pub rows: Vec<ShelfRow>,
+    pub listed: u32,
     pub total: u32,
     pub plays: u32,
     pub styles: Vec<StyleCount>,

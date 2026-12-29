@@ -46,6 +46,7 @@ class Share {
   busy = $state(false);
   syncedAt = $state(0);
   problem = $state("");
+  reader = $state("");
   #timer = 0;
   #again = false;
 
@@ -53,8 +54,49 @@ class Share {
     return `${location.origin}${location.pathname}#/join/${this.code}`;
   }
 
+  get readLink(): string {
+    return this.reader ? `${location.origin}${location.pathname}#/view/${this.reader}` : "";
+  }
+
+  get #path(): string {
+    if (session.viewCode) return `/views/${encodeURIComponent(session.viewCode)}`;
+    return this.code ? `/shelves/${encodeURIComponent(this.code)}` : "";
+  }
+
+  async openReader(): Promise<void> {
+    const code = this.code;
+    if (!this.available || !code || this.reader) return;
+    try {
+      const { view } = await call<{ view: string }>("POST", `/shelves/${encodeURIComponent(code)}/view`);
+      if (code === this.code) this.reader = view;
+    } catch {
+      return;
+    }
+  }
+
+  async view(code: string): Promise<boolean> {
+    try {
+      await call<Remote>("GET", `/views/${encodeURIComponent(code)}`);
+    } catch (error) {
+      this.problem = word(error);
+      return false;
+    }
+    await session.view(code);
+    this.problem = "";
+    this.syncedAt = 0;
+    await this.sync();
+    return true;
+  }
+
+  async stopViewing(): Promise<void> {
+    await session.view("");
+    this.problem = "";
+    this.syncedAt = 0;
+  }
+
   #keep(code: string): void {
     this.code = code;
+    this.reader = "";
     try {
       if (code) localStorage.setItem(CODE_KEY, code);
       else localStorage.removeItem(CODE_KEY);
@@ -77,6 +119,7 @@ class Share {
   async join(code: string): Promise<boolean> {
     try {
       await call<Remote>("GET", `/shelves/${encodeURIComponent(code)}`);
+      await session.view("");
       this.#keep(code);
     } catch (error) {
       this.problem = word(error);
@@ -100,20 +143,21 @@ class Share {
   }
 
   soon(): void {
-    if (!this.available || !this.code) return;
+    if (!this.available || !this.#path) return;
     clearTimeout(this.#timer);
     this.#timer = window.setTimeout(() => void this.sync(), QUIET_MS);
   }
 
   async sync(): Promise<boolean> {
-    if (!this.available || !this.code) return false;
+    const path = this.#path;
+    const viewing = session.viewing;
+    if (!this.available || !path) return false;
     if (this.busy) {
       this.#again = true;
       return false;
     }
     this.busy = true;
     clearTimeout(this.#timer);
-    const path = `/shelves/${encodeURIComponent(this.code)}`;
     try {
       const remote = await call<Remote>("GET", path);
       const plan = session.ask({ op: "sharePlan", remote: remote.doc });
@@ -124,12 +168,14 @@ class Share {
           return [tag, image] as const;
         }),
       );
+      if (path !== this.#path) return false;
       const merged = session.absorb(
         { op: "shareMerge", remote: remote.doc, images: Object.fromEntries(fetched), have: remote.have },
         (answer) => answer.changed,
       );
-      const have = merged.ahead ? (await call<Remote>("PUT", path, { body: { doc: merged.doc } })).have : remote.have;
-      const upload = merged.upload.filter((entry) => !have.includes(entry.tag));
+      const send = !viewing && merged.ahead;
+      const have = send ? (await call<Remote>("PUT", path, { body: { doc: merged.doc } })).have : remote.have;
+      const upload = viewing ? [] : merged.upload.filter((entry) => !have.includes(entry.tag));
       for (let at = 0; at < upload.length; at += BATCH) {
         const images = Object.fromEntries(upload.slice(at, at + BATCH).map((entry) => [entry.tag, entry.image]));
         await call<Remote>("PUT", `${path}/images`, { body: { images } });

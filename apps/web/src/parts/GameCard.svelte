@@ -13,7 +13,7 @@
   );
   const marks = $derived(
     [
-      fields.status !== "owned" && label(session.vocab.statuses, fields.status),
+      !game.wished && fields.status !== "owned" && label(session.vocab.statuses, fields.status),
       fields.forSale && t("game.forSale"),
       ...(reasons.length
         ? reasons.map((token) => label(session.vocab.reasons, token))

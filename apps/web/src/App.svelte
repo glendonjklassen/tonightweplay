@@ -11,12 +11,14 @@
   import JoinScreen from "./screens/JoinScreen.svelte";
   import SettingsScreen from "./screens/SettingsScreen.svelte";
   import ShelfScreen from "./screens/ShelfScreen.svelte";
+  import WishlistScreen from "./screens/WishlistScreen.svelte";
 
   void session.boot();
 
   const at = $derived(router.at);
   const TABS = [
     { screen: "shelf", href: "#/", label: "nav.shelf" },
+    { screen: "wishlist", href: "#/wishlist", label: "nav.wishlist" },
     { screen: "gaps", href: "#/gaps", label: "nav.gaps" },
     { screen: "settings", href: "#/settings", label: "nav.settings" },
   ] as const;
@@ -26,6 +28,11 @@
   });
 
   $effect(() => share.watch());
+
+  async function stopViewing(): Promise<void> {
+    await share.stopViewing();
+    session.say(t("view.stopped"));
+  }
 
   function saveUnreadable(): void {
     download(new File([session.unreadable], `tonightweplay-unreadable-${today()}.txt`, { type: "text/plain" }));
@@ -55,16 +62,26 @@
   </main>
 {:else}
   <main class="page">
+    {#if session.viewing}
+      <aside class="card viewing">
+        <span>{t("view.banner")}</span>
+        <button class="button" onclick={stopViewing}>{t("view.stop")}</button>
+      </aside>
+    {/if}
     {#if at.screen === "gaps"}
       <GapsScreen />
     {:else if at.screen === "settings"}
       <SettingsScreen />
-    {:else if at.screen === "new"}
-      <GameForm />
-    {:else if at.screen === "edit"}
+    {:else if at.screen === "wishlist"}
+      <WishlistScreen />
+    {:else if at.screen === "new" && !session.viewing}
+      {#key at.status}<GameForm status={at.status} />{/key}
+    {:else if at.screen === "edit" && !session.viewing}
       {#key at.id}<GameForm id={at.id} />{/key}
     {:else if at.screen === "join"}
       {#key at.id}<JoinScreen code={at.id} />{/key}
+    {:else if at.screen === "view"}
+      {#key at.id}<JoinScreen code={at.id} reading />{/key}
     {:else if at.screen === "game"}
       {#key at.id}<GameScreen id={at.id} />{/key}
     {:else}

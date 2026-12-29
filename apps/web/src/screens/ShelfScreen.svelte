@@ -13,21 +13,24 @@
   const styles = $derived(
     (view?.styles ?? []).map((style) => ({
       token: style.token,
-      label: t("filter.styleCount", { name: label(session.vocab.styles, style.token), n: style.count }),
+      label: t("filter.styleCount", { name: style.token ? label(session.vocab.styles, style.token) : t("filter.noStyle"), n: style.count }),
     })),
   );
+  const dropped = $derived(styles.filter((term) => shelfFilter.withoutStyles.includes(term.token)).length);
 </script>
 
 <header class="bar">
   <h1>{t("shelf.title")}</h1>
-  <a class="button primary" href="#/new">{t("shelf.add")}</a>
+  {#if !session.viewing}<a class="button primary" href="#/new">{t("shelf.add")}</a>{/if}
 </header>
 
-{#if view && view.total === 0}
+{#if view && view.listed === 0 && !filtering()}
   <section class="notice">
     <h2>{t("shelf.empty.title")}</h2>
-    <p class="faded">{t("shelf.empty.body")}</p>
-    <a class="button primary" href="#/new">{t("shelf.empty.add")}</a>
+    {#if !session.viewing}
+      <p class="faded">{t("shelf.empty.body")}</p>
+      <a class="button primary" href="#/new">{t("shelf.empty.add")}</a>
+    {/if}
   </section>
 {:else if view}
   <input
@@ -56,13 +59,16 @@
     <TermSelect label={t("filter.sort")} terms={session.vocab.sorts} bind:value={shelfFilter.sort} />
   </div>
   {#if styles.length}
-    <Chips
+    <details class="more">
+      <summary>{dropped ? t("filter.styles.dropped", { n: dropped }) : t("filter.styles")}</summary>
+      <Chips
       label={t("filter.styles")}
       terms={styles}
       bind:values={() => styles.map((term) => term.token).filter((token) => !shelfFilter.withoutStyles.includes(token)),
       (kept) => (shelfFilter.withoutStyles = styles.map((term) => term.token).filter((token) => !kept.includes(token)))}
       many
-    />
+      />
+    </details>
   {/if}
   <details class="more">
     <summary>{t("filter.more")}</summary>
@@ -77,7 +83,7 @@
     </div>
   </details>
   <p class="count faded">
-    {t("shelf.count", { shown: view.rows.length, total: view.total })}
+    {t("shelf.count", { shown: view.rows.length, total: view.listed })}
     {#if filtering()}<button class="link" onclick={clearFilter}>{t("shelf.clear")}</button>{/if}
   </p>
   {#if view.rows.length === 0}

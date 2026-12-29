@@ -108,42 +108,44 @@
   {/if}
 </section>
 
-<SharePanel />
+{#if !session.viewing}
+  <SharePanel />
 
-<section class="card form">
-  <h2>{t("backup.title")}</h2>
-  <p class="faded">{t("backup.explain")}</p>
-  {#if view}
-    <p>{t("backup.summary", { games: plural("count.games", view.total), plays: plural("count.plays", view.plays) })}</p>
-  {/if}
-  <p class="faded">{lastBackup ? t("backup.last", { day: dayText(lastBackup) }) : t("backup.never")}</p>
-  <div class="actions">
-    {#if sharing}<button class="button primary" onclick={() => backUp(true)}>{t("backup.send")}</button>{/if}
-    <button class={["button", !sharing && "primary"]} onclick={() => backUp(false)}>{t("backup.download")}</button>
-  </div>
-</section>
-
-<section class="card form">
-  <h2>{t("restore.title")}</h2>
-  <label class="field">
-    <span>{t("restore.choose")}</span>
-    <input type="file" accept=".json,application/json,text/plain" bind:this={chooser} onchange={choose} />
-  </label>
-  {#if picked}
-    <p class="faded">{t("restore.merge.hint")}</p>
-    {#if replacing}
-      <p>{t("restore.replace.confirm")}</p>
-      <div class="actions">
-        <button class="button danger" onclick={() => restore("replace")}>{t("restore.replace.yes")}</button>
-        <button class="button" onclick={() => (replacing = false)}>{t("common.cancel")}</button>
-      </div>
-    {:else}
-      <div class="actions">
-        <button class="button primary" onclick={() => restore("merge")}>{t("restore.merge")}</button>
-        <button class="button" onclick={() => (replacing = true)}>{t("restore.replace")}</button>
-      </div>
+  <section class="card form">
+    <h2>{t("backup.title")}</h2>
+    <p class="faded">{t("backup.explain")}</p>
+    {#if view}
+      <p>{t("backup.summary", { games: plural("count.games", view.total), plays: plural("count.plays", view.plays) })}</p>
     {/if}
-  {/if}
-</section>
+    <p class="faded">{lastBackup ? t("backup.last", { day: dayText(lastBackup) }) : t("backup.never")}</p>
+    <div class="actions">
+      {#if sharing}<button class="button primary" onclick={() => backUp(true)}>{t("backup.send")}</button>{/if}
+      <button class={["button", !sharing && "primary"]} onclick={() => backUp(false)}>{t("backup.download")}</button>
+    </div>
+  </section>
+
+  <section class="card form">
+    <h2>{t("restore.title")}</h2>
+    <label class="field">
+      <span>{t("restore.choose")}</span>
+      <input type="file" accept=".json,application/json,text/plain" bind:this={chooser} onchange={choose} />
+    </label>
+    {#if picked}
+      <p class="faded">{t("restore.merge.hint")}</p>
+      {#if replacing}
+        <p>{t("restore.replace.confirm")}</p>
+        <div class="actions">
+          <button class="button danger" onclick={() => restore("replace")}>{t("restore.replace.yes")}</button>
+          <button class="button" onclick={() => (replacing = false)}>{t("common.cancel")}</button>
+        </div>
+      {:else}
+        <div class="actions">
+          <button class="button primary" onclick={() => restore("merge")}>{t("restore.merge")}</button>
+          <button class="button" onclick={() => (replacing = true)}>{t("restore.replace")}</button>
+        </div>
+      {/if}
+    {/if}
+  </section>
+{/if}
 
 <p class="faded version">{t("about.version", { version: __APP_VERSION__ })}</p>

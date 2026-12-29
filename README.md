@@ -8,7 +8,8 @@ Tonight We Play keeps a household's game shelf and answers what to play tonight.
 - Gaps shows, for each player count, the places our filler games and main events fill and the ones still empty.
 - A backup is one JSON file. Send it to someone and they restore it on their own device, merged with what they already have.
 
-- A shelf can be shared, so every device in a household keeps the same one.
+- The wishlist holds the games we want, apart from the shelf. "Bought it" moves one to the shelf.
+- A shelf can be shared, so every device in a household keeps the same one. A read-only link lets anyone else see it without changing it.
 
 Everything is stored on the device and there is no account. Sharing is optional: it needs a small Cloudflare Worker, set up below, and the app works in full without it.
 
@@ -67,7 +68,7 @@ Sharing stores a household's shelf in Cloudflare Workers KV. The free plan is en
    ```
 
    `npm run invite -- list` shows the invites. `npm run invite -- remove <invite>` deletes an invite and its shelf.
-6. In the app, open Settings, paste the invite under Sharing and choose "Share this shelf". Copy the link and open it on each other device.
+6. In the app, open Settings, paste the invite under Sharing and choose "Share this shelf". Copy the link and open it on each other device. The read-only link under it is for anyone who should see the shelf and not change it.
 
 The worker accepts requests from `https://<owner>.github.io`. If the app is served from somewhere else, set the repository variable `APP_ORIGINS` to its origins, separated by commas. `MOST_SHELVES` in `worker/wrangler.json` sets how many shelves may exist; it is 3.
 

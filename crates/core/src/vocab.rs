@@ -5,7 +5,9 @@ pub struct Liking {
 
 pub const DEFAULT_STATUS: &str = "owned";
 
-pub const STATUSES: &[&str] = &["owned", "wishlist", "gone"];
+pub const WISHLIST_STATUS: &str = "wishlist";
+
+pub const STATUSES: &[&str] = &[DEFAULT_STATUS, WISHLIST_STATUS, "gone"];
 
 pub const STYLES: &[&str] = &[
     "euro",
@@ -22,6 +24,8 @@ pub const STYLES: &[&str] = &[
     "luck",
     "other",
 ];
+
+pub const NO_STYLE: &str = "";
 
 pub const UNRATED_SCORE: i32 = 10;
 

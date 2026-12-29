@@ -20,8 +20,12 @@
     if (await share.sync()) session.say(t("share.synced"));
   }
 
-  async function copy(): Promise<void> {
-    await navigator.clipboard.writeText(share.link);
+  $effect(() => {
+    if (share.code) void share.openReader();
+  });
+
+  async function copy(link: string): Promise<void> {
+    await navigator.clipboard.writeText(link);
     session.say(t("share.copied"));
   }
 
@@ -52,10 +56,18 @@
           <path d={qr.path} fill="#000000" />
         </svg>
       {/if}
+      {#if share.readLink}
+        <label class="field">
+          <span>{t("share.read.link")}</span>
+          <input readonly value={share.readLink} onfocus={(event) => event.currentTarget.select()} />
+        </label>
+        <p class="faded">{t("share.read.explain")}</p>
+      {/if}
       <p class="faded">{share.syncedAt ? t("share.last", { time: timeText(share.syncedAt) }) : t("share.never")}</p>
       {#if share.problem}<p class="problem" role="alert">{share.problem}</p>{/if}
       <div class="actions">
-        <button class="button primary" onclick={copy}>{t("share.copy")}</button>
+        <button class="button primary" onclick={() => copy(share.link)}>{t("share.copy")}</button>
+        {#if share.readLink}<button class="button" onclick={() => copy(share.readLink)}>{t("share.read.copy")}</button>{/if}
         <button class="button" disabled={share.busy} onclick={sync}>{t("share.sync")}</button>
         <button class="button" onclick={leave}>{t("share.leave")}</button>
       </div>

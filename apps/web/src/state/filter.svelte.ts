@@ -16,6 +16,8 @@ export const NO_FILTER: Filter = {
 
 export const EVERYTHING: Filter = { ...NO_FILTER, sort: "" };
 
+export const WISHES: Filter = { ...NO_FILTER, status: "wishlist" };
+
 export const shelfFilter = $state<Filter>({ ...NO_FILTER, withoutStyles: [] });
 
 export function filtering(): boolean {

@@ -57,12 +57,19 @@ lives. `../plumbline` is the project these conventions come from.
 - Facts about a device stay on the device and are never in a backup: the
   theme, the language, the date of the last backup and the code of the shared
   shelf live in `localStorage`.
-- The shelf is the only list. Its default sort is the BGG rating, highest
+- The shelf lists every game but the ones we wish for. Those are on the
+  Wishlist, the same list asked for one status, and "Bought it"
+  (`buyGame`) moves a game to the shelf and stamps it as added then. A
+  wished game is never offered tonight and fills no place in Gaps.
+- The shelf's styles sit in a closed section, which says how many are
+  dropped.
+- The default sort of the shelf is the BGG rating, highest
   first, with unrated games last by name. Sorted by fit, it ranks with the
   Tonight score and says why; there is no separate Tonight screen.
 - The shelf drops styles with chips, one for each style a game on the shelf
   has, counted among the games that fit the other filters. A dropped style is
-  in the filter's `withoutStyles`; a game with no style is never dropped.
+  in the filter's `withoutStyles`. Games with no style share a chip of their
+  own, whose token is empty, so the counts always add up to the list.
 - The BGG rating is typed in and stored, to one decimal from 0 to 10. The app
   never fetches it.
 - Tonight (`core::tonight`) offers games that are on the shelf, fit the player
@@ -165,10 +172,20 @@ that they can move to a repository of their own.
   under that tag once it is a small JPEG, PNG or WebP that the stored shelf
   names. An image the shelf no longer names is deleted as new ones arrive. A
   tag is never kept in a device's shelf or in a backup.
+- **A read-only link carries a view code**, the hash of the shelf's code,
+  which the worker maps back once a device that holds the shelf's code asks
+  for it. A view code reads the shelf and its images and writes nothing. It
+  lasts as long as the shelf does.
+- A device that opens a read-only link is viewing: the viewed shelf is kept
+  apart from its own (`home` › `viewed`), synced on the same schedule and
+  never sent, and every control that writes is hidden until the reader
+  stops viewing. `session.write()` refuses while viewing. The view code is
+  a fact about the device, in `localStorage`.
 - The app is built with the worker's address in `SHARE_URL`. Built without
   it, the app has no sharing and asks nothing of the network.
 - The KV keys are `invite:<key>`, `shelf:<code>`, `have:<code>` (the tags
-  whose images are stored) and `image:<code>:<tag>`.
+  whose images are stored), `image:<code>:<tag>` and `view:<view code>`
+  (the shelf's code).
 - `worker/src/tonight_ffi.wasm` is copied in by `npm run pack:wasm` in
   `worker` and never tracked. `npm run invite -- new | list | remove <invite>`
   mints, lists and removes invites, given `TONIGHT_URL` and
