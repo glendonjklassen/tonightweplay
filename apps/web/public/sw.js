@@ -43,7 +43,7 @@ async function networkFirst(req) {
       fetch(req),
       new Promise((_, reject) => setTimeout(() => reject(new Error("sw-timeout")), TIMEOUT_MS)),
     ]);
-    if (res.ok) {
+    if (res.ok && !new URL(req.url).search) {
       const copy = res.clone();
       caches.open(CACHE).then((cache) => cache.put(req, copy));
     }

@@ -14,11 +14,13 @@ export type GameFields = { name: string, status: string, minPlayers: number, max
 
 export type Images = { images: { [key in string]: string }, };
 
+export type Named = { name: string, };
+
 export type Pick = { game: WireGame, score: number, reasons: Array<string>, };
 
 export type QrPicture = { size: number, quiet: number, path: string, };
 
-export type Request = { "op": "catalog", chosen: string, device: string, } | { "op": "themes" } | { "op": "theme", choice: string, systemDark: boolean, } | { "op": "vocab", lang: string, } | { "op": "shelf", filter: Filter, } | { "op": "game", id: string, } | { "op": "images" } | { "op": "saveGame", id: string, fields: GameFields, now: number, } | { "op": "deleteGame", id: string, now: number, } | { "op": "buyGame", id: string, now: number, } | { "op": "logPlay", id: string, gameId: string, now: number, } | { "op": "deletePlay", id: string, now: number, } | { "op": "tonight", ask: Ask, } | { "op": "export" } | { "op": "restore", doc: string, mode: string, } | { "op": "qrCode", text: string, } | { "op": "shareImage", image: string, } | { "op": "shareStore", stored: string, incoming: string, now: number, } | { "op": "sharePlan", remote: string, } | { "op": "shareMerge", remote: string, images: { [key in string]: string }, have: Array<string>, };
+export type Request = { "op": "catalog", chosen: string, device: string, } | { "op": "themes" } | { "op": "theme", choice: string, systemDark: boolean, } | { "op": "vocab", lang: string, } | { "op": "shelf", filter: Filter, } | { "op": "game", id: string, } | { "op": "images" } | { "op": "saveGame", id: string, fields: GameFields, now: number, } | { "op": "deleteGame", id: string, now: number, } | { "op": "buyGame", id: string, now: number, } | { "op": "logPlay", id: string, gameId: string, now: number, } | { "op": "deletePlay", id: string, now: number, } | { "op": "tonight", ask: Ask, } | { "op": "export" } | { "op": "restore", doc: string, mode: string, } | { "op": "qrCode", text: string, } | { "op": "nameShared", title: string, text: string, url: string, } | { "op": "shareImage", image: string, } | { "op": "shareStore", stored: string, incoming: string, now: number, } | { "op": "sharePlan", remote: string, } | { "op": "shareMerge", remote: string, images: { [key in string]: string }, have: Array<string>, };
 
 export type Restored = { gamesAdded: number, gamesUpdated: number, gamesRemoved: number, playsAdded: number, playsUpdated: number, playsRemoved: number, games: number, plays: number, };
 

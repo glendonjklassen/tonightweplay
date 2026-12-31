@@ -1,5 +1,6 @@
 pub mod engine;
 pub mod i18n;
+pub mod link;
 pub mod merge;
 pub mod model;
 pub mod share;

@@ -1,6 +1,7 @@
 use kit_palette::{Theme, SYSTEM};
 
 use crate::i18n::catalogue;
+use crate::link;
 use crate::merge;
 use crate::model::{Game, GameFields, Play, Shelf, Tombstone, FORMAT};
 use crate::share;
@@ -9,8 +10,8 @@ use crate::tonight;
 use crate::view;
 use crate::vocab;
 use crate::wire::{
-    Answer, Catalog, Exported, Request, Restored, Saved, Tagged, ThemeList, Vocab, WireError, WireLanguage, WireTerm,
-    WireTheme,
+    Answer, Catalog, Exported, Named, Request, Restored, Saved, Tagged, ThemeList, Vocab, WireError, WireLanguage,
+    WireTerm, WireTheme,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -267,6 +268,9 @@ impl Engine {
             Request::Export => self.export().map(Answer::Exported),
             Request::Restore { doc, mode } => self.restore(&doc, &mode).map(Answer::Restored),
             Request::QrCode { text } => share::qr(&text).map(Answer::QrPicture),
+            Request::NameShared { title, text, url } => {
+                Ok(Answer::Named(Named { name: link::name(&title, &text, &url) }))
+            }
             Request::ShareImage { image } => share::tagged(&image).map(|tag| Answer::Tagged(Tagged { tag })),
             Request::ShareStore { stored, incoming, now } => share::store(&stored, &incoming, now).map(Answer::Stored),
             Request::SharePlan { remote } => share::plan(&self.shelf, &remote).map(Answer::SharePlan),

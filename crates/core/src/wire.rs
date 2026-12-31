@@ -24,6 +24,7 @@ pub enum Request {
     Export,
     Restore { doc: String, mode: String },
     QrCode { text: String },
+    NameShared { title: String, text: String, url: String },
     ShareImage { image: String },
     ShareStore { stored: String, incoming: String, now: i64 },
     SharePlan { remote: String },
@@ -285,6 +286,13 @@ pub struct QrPicture {
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
+pub struct Named {
+    pub name: String,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
 pub struct Tagged {
     pub tag: String,
 }
@@ -346,6 +354,7 @@ pub enum Answer {
     Exported(Exported),
     Restored(Restored),
     QrPicture(QrPicture),
+    Named(Named),
     Tagged(Tagged),
     Stored(Stored),
     SharePlan(SharePlan),

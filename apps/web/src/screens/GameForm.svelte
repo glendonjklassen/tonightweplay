@@ -2,7 +2,7 @@
   import type { GameFields } from "../engine/wire.generated";
   import { t } from "../kit/i18n.svelte";
   import { newId } from "../lib/format";
-  import { go } from "../lib/route.svelte";
+  import { go, router } from "../lib/route.svelte";
   import Chips from "../parts/Chips.svelte";
   import NumberField from "../parts/NumberField.svelte";
   import TagInput from "../parts/TagInput.svelte";
@@ -18,8 +18,9 @@
   function start(): GameFields {
     const existing = id ? session.read({ op: "game", id }) : null;
     if (existing) return structuredClone(existing.game.fields);
+    const shared = router.takeShared();
     return {
-      name: "",
+      name: shared ? (session.read({ op: "nameShared", ...shared })?.name ?? "") : "",
       status: status || "owned",
       minPlayers: 0,
       maxPlayers: 0,
@@ -51,6 +52,11 @@
     return low && high >= low ? Array.from({ length: high - low + 1 }, (_, i) => low + i) : [];
   });
 
+  function nameIt(): void {
+    const named = session.read({ op: "nameShared", title: "", text: fields.name, url: "" });
+    if (named?.name) fields.name = named.name;
+  }
+
   function toggleBest(n: number): void {
     fields.bestPlayers = fields.bestPlayers.includes(n)
       ? fields.bestPlayers.filter((kept) => kept !== n)
@@ -81,7 +87,7 @@
 <form class="form" onsubmit={save}>
   <label class="field">
     <span>{t("form.name")}</span>
-    <input bind:value={fields.name} required autocomplete="off" />
+    <input bind:value={fields.name} onchange={nameIt} required autocomplete="off" />
   </label>
 
   <div class="pair">
