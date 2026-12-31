@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { t } from "./kit/i18n.svelte";
   import { router } from "./lib/route.svelte";
   import { download } from "./lib/backupFile";
   import { today } from "./lib/format";
   import { session } from "./state/session.svelte";
   import { share } from "./state/share.svelte";
+  import { wish } from "./state/wish";
   import GameForm from "./screens/GameForm.svelte";
   import GameScreen from "./screens/GameScreen.svelte";
   import JoinScreen from "./screens/JoinScreen.svelte";
@@ -26,6 +28,15 @@
   });
 
   $effect(() => share.watch());
+
+  $effect(() => {
+    if (session.phase !== "ready") return;
+    untrack(() => {
+      const shared = router.takeShared();
+      const problem = shared ? wish(shared) : "";
+      if (problem) session.say(problem);
+    });
+  });
 
   async function stopViewing(): Promise<void> {
     await share.stopViewing();

@@ -18,13 +18,13 @@ pub enum Request {
     SaveGame { id: String, fields: GameFields, now: i64 },
     DeleteGame { id: String, now: i64 },
     BuyGame { id: String, now: i64 },
+    Wish { id: String, title: String, text: String, url: String, now: i64 },
     LogPlay { id: String, game_id: String, now: i64 },
     DeletePlay { id: String, now: i64 },
     Tonight { ask: Ask },
     Export,
     Restore { doc: String, mode: String },
     QrCode { text: String },
-    NameShared { title: String, text: String, url: String },
     ShareImage { image: String },
     ShareStore { stored: String, incoming: String, now: i64 },
     SharePlan { remote: String },
@@ -218,6 +218,8 @@ pub struct Spread {
 pub struct GameDetail {
     pub game: WireGame,
     pub plays: Vec<WirePlay>,
+    pub link: String,
+    pub site: String,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -286,8 +288,10 @@ pub struct QrPicture {
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
-pub struct Named {
+pub struct Wished {
+    pub id: String,
     pub name: String,
+    pub added: bool,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -354,7 +358,7 @@ pub enum Answer {
     Exported(Exported),
     Restored(Restored),
     QrPicture(QrPicture),
-    Named(Named),
+    Wished(Wished),
     Tagged(Tagged),
     Stored(Stored),
     SharePlan(SharePlan),

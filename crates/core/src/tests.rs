@@ -7,7 +7,7 @@ use crate::theme::{SURFACE_ROLES, TEXT_ROLES, THEMES};
 use crate::tonight::DAY_MS;
 use crate::view::ORDERS;
 use crate::vocab;
-use crate::wire::{Answer, Ask, Filter, Named, Request, Restored, ShareMerged, ShelfView, Stored, Tagged, Tonight};
+use crate::wire::{Answer, Ask, Filter, Request, Restored, ShareMerged, ShelfView, Stored, Tagged, Tonight, Wished};
 
 fn game(name: &str) -> GameFields {
     GameFields { name: name.to_string(), min_players: 2, max_players: 4, ..GameFields::default() }
@@ -707,10 +707,6 @@ fn a_shared_link_names_the_game() {
     );
     assert_eq!(link::name("", &format!("Look at this one\n{page}"), ""), "Wingspan");
     assert_eq!(
-        link::name("", "https://boardgamegeek.com/boardgameexpansion/172505/istanbul-mocha-baksheesh/credits", ""),
-        "Istanbul Mocha Baksheesh"
-    );
-    assert_eq!(
         link::name("Istanbul: Mocha & Baksheesh | Board Game | BoardGameGeek", page, ""),
         "Istanbul: Mocha & Baksheesh"
     );
@@ -718,18 +714,72 @@ fn a_shared_link_names_the_game() {
     assert_eq!(link::name("", "  Forest   Shuffle \n second line", ""), "Forest Shuffle");
     assert_eq!(link::name("", "https://boardgamegeek.com/boardgame/266192", ""), "");
     assert_eq!(link::name("", "https://example.org/boardgame/266192/wingspan", ""), "");
-    assert_eq!(link::name("", "https://boardgamegeek.com/boardgame/266192/%3Cb%3E", ""), "");
     assert_eq!(link::name("", "", ""), "");
     assert_eq!(link::name("", &"a".repeat(200), "").chars().count(), share::LONGEST_NAME);
+    assert_eq!(
+        link::canonical("see http://www.BoardGameGeek.com/boardgame/266192/Wingspan/credits?x=1").as_deref(),
+        Some(page)
+    );
+    assert_eq!(link::canonical("https://boardgamegeek.com/boardgame/266192/%3Cb%3E"), None);
+    assert_eq!(link::canonical("https://boardgamegeek.com/boardgame"), None);
+    assert_eq!(link::canonical("javascript:alert(1)"), None);
+    assert!(link::same(page, "https://boardgamegeek.com/boardgame/266192"));
+    assert!(!link::same(page, "https://boardgamegeek.com/boardgame/266193/wingspan"));
+    assert!(!link::same("", ""));
+    assert_eq!(link::SITE_TOKENS, link::SITES.iter().map(|site| site.token).collect::<Vec<_>>());
+}
+
+fn wish(engine: &mut Engine, id: &str, title: &str, text: &str, now: i64) -> Result<Wished, Fault> {
+    let asked =
+        Request::Wish { id: id.to_string(), title: title.to_string(), text: text.to_string(), url: String::new(), now };
+    engine.handle(asked).map(|answer| match answer {
+        Answer::Wished(wished) => wished,
+        other => panic!("not a wish: {other:?}"),
+    })
 }
 
 #[test]
-fn naming_a_shared_link_is_an_op() {
-    let mut engine = Engine::open(b"").expect("an empty shelf opens");
-    let asked = Request::NameShared {
-        title: String::new(),
-        text: "https://boardgamegeek.com/boardgame/266192/wingspan".to_string(),
-        url: String::new(),
+fn a_link_adds_a_wished_game_once_and_keeps_the_link() {
+    let mut engine = empty();
+    let page = "https://boardgamegeek.com/boardgame/266192/wingspan";
+    let first = wish(&mut engine, "a", "", &format!("{page}?from=share"), 10).expect("the link is wished");
+    assert_eq!(first, Wished { id: "a".to_string(), name: "Wingspan".to_string(), added: true });
+    let again =
+        wish(&mut engine, "b", "", "https://www.boardgamegeek.com/boardgame/266192", 20).expect("the link is known");
+    assert_eq!(again, Wished { id: "a".to_string(), name: "Wingspan".to_string(), added: false });
+    assert_eq!(engine.shelf().games.len(), 1);
+    let kept = &engine.shelf().games[0];
+    assert_eq!(
+        (kept.fields.status.as_str(), kept.fields.link.as_str(), kept.added),
+        (vocab::WISHLIST_STATUS, page, 10)
+    );
+    match engine.handle(Request::Game { id: "a".to_string() }).expect("the game answers") {
+        Answer::Game(detail) => assert_eq!((detail.link.as_str(), detail.site.as_str()), (page, "bgg")),
+        other => panic!("not a game: {other:?}"),
+    }
+    assert_eq!(wish(&mut engine, "c", "", "https://example.org/some/page", 30), Err(Fault::Invalid("link")));
+    assert_eq!(wish(&mut engine, "", "", page, 30), Err(Fault::BadRequest));
+    let typed = wish(&mut engine, "d", "", "Forest Shuffle", 40).expect("a name is wished");
+    assert_eq!((typed.name.as_str(), typed.added), ("Forest Shuffle", true));
+    assert_eq!(engine.shelf().games[1].fields.link, "");
+}
+
+#[test]
+fn a_game_keeps_only_a_link_to_a_known_site() {
+    let mut engine = empty();
+    let linked = |link: &str| GameFields { link: link.to_string(), ..game("Wingspan") };
+    let save = |engine: &mut Engine, link: &str| {
+        engine.handle(Request::SaveGame { id: "a".to_string(), fields: linked(link), now: 1 })
     };
-    assert_eq!(engine.handle(asked), Ok(Answer::Named(Named { name: "Wingspan".to_string() })));
+    assert_eq!(save(&mut engine, "javascript:alert(1)"), Err(Fault::Invalid("link")));
+    assert_eq!(save(&mut engine, "https://example.org/boardgame/1/x"), Err(Fault::Invalid("link")));
+    save(&mut engine, " http://www.boardgamegeek.com/boardgame/266192/wingspan/ratings ").expect("the link is kept");
+    assert_eq!(engine.shelf().games[0].fields.link, "https://boardgamegeek.com/boardgame/266192/wingspan");
+    let restored =
+        r#"{"format":"tonightweplay-shelf-v1","games":[{"id":"z","name":"Trap","link":"javascript:alert(1)"}]}"#;
+    let mut opened = Engine::open(restored.as_bytes()).expect("the shelf opens");
+    match opened.handle(Request::Game { id: "z".to_string() }).expect("the game answers") {
+        Answer::Game(detail) => assert_eq!((detail.link.as_str(), detail.site.as_str()), ("", "")),
+        other => panic!("not a game: {other:?}"),
+    }
 }

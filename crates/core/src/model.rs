@@ -26,6 +26,7 @@ pub struct GameFields {
     pub plays_before: u32,
     pub for_sale: bool,
     pub bgg_rating: f32,
+    pub link: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]

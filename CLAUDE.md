@@ -61,11 +61,16 @@ lives. `../plumbline` is the project these conventions come from.
   Wishlist, the same list asked for one status, and "Bought it"
   (`buyGame`) moves a game to the shelf and stamps it as added then. A
   wished game is never offered tonight and fills no place in Coverage.
-- A link shared to the app opens the new-game form on the Wishlist with the
-  name filled in, and saves nothing until the form is saved. The core names
-  it (`core::link`): the shared page's title up to its first ` | `, or the
-  slug of a link to a site in `SITES`. A link typed or pasted as a game's
-  name is named the same way. The app never follows the link.
+- A link shared to the app, or given to "Add link" on the Wishlist, adds a
+  wished game at once (`wish`) and keeps the link on it. "Add link" takes
+  what is in its box, or the clipboard when the box is empty, and a paste
+  into the box adds without a second tap. The core names the game
+  (`core::link`): the shared page's title up to its first ` | `, or the slug
+  of the link. A link to a game that is already listed adds nothing.
+- A game's `link` is empty or a link to a site in `SITES`, stored as
+  `https://<host>/<kind>/<id>/<slug>`; anything else is refused. The game's
+  page draws only the link the core gives back, so a restored file cannot
+  plant another kind of address. The app never follows the link itself.
 - The shelf's styles sit in a closed section, which says how many are
   dropped.
 - The default sort of the shelf is the BGG rating, highest
@@ -148,7 +153,8 @@ that they can move to a repository of their own.
   rewrite rule, and the build uses relative paths.
 - The manifest's `share_target` opens `./` with `title`, `text` and `url` in
   the query. The router takes them off the address before it reads the hash,
-  and the service worker never stores a page asked for with a query.
+  the app wishes for them once the shelf is open, and the service worker
+  never stores a page asked for with a query.
 - The engine is `apps/web/src/engine/tonight_ffi.wasm`, copied in by
   `npm run pack:wasm` and never tracked. Vite hashes it with the bundle, so
   the script and the engine cannot drift apart.
@@ -216,7 +222,8 @@ that they can move to a repository of their own.
 
 - A game is `{id, name, status, minPlayers, maxPlayers, bestPlayers,
   badPlayers, minMinutes, maxMinutes, weight, style, cooperative, subcategories,
-  liking, occasions, playsBefore, forSale, bggRating, added, edited, image}`.
+  liking, occasions, playsBefore, forSale, bggRating, link, added, edited,
+  image}`.
   `image` is optional: a `data:image/` URI of the box, small enough to ride in
   the document. Only an embedded image is ever drawn, so a shelf file cannot
   make the app fetch anything.

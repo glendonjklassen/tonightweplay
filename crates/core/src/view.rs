@@ -1,6 +1,7 @@
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::link;
 use crate::model::{Game, GameFields, Play, Shelf, IMAGE_PREFIX};
 use crate::tonight::{fits_time, score};
 use crate::vocab;
@@ -294,5 +295,7 @@ pub fn game_detail(shelf: &Shelf, id: &str) -> Option<GameDetail> {
     let counts = tallies(shelf);
     let mut plays: Vec<WirePlay> = shelf.plays.iter().filter(|p| p.game_id == id).map(wire_play).collect();
     plays.sort_by(|a, b| b.at.cmp(&a.at).then_with(|| a.id.cmp(&b.id)));
-    Some(GameDetail { game: wire_game(game, counts.get(id)), plays })
+    let link = link::canonical(&game.fields.link).unwrap_or_default();
+    let site = link::site(&link).to_string();
+    Some(GameDetail { game: wire_game(game, counts.get(id)), plays, link, site })
 }

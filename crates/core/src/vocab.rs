@@ -1,3 +1,5 @@
+use crate::link::SITE_TOKENS;
+
 pub struct Liking {
     pub token: &'static str,
     pub score: Option<i32>,
@@ -87,6 +89,7 @@ pub const GROUPS: &[Group] = &[
     Group { name: "sort", tokens: SORTS },
     Group { name: "reason", tokens: REASONS },
     Group { name: "class", tokens: CLASS_TOKENS },
+    Group { name: "site", tokens: SITE_TOKENS },
 ];
 
 pub const RESTORE_MERGE: &str = "merge";
