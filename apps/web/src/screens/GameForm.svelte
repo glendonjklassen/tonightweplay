@@ -2,7 +2,7 @@
   import type { GameFields } from "../engine/wire.generated";
   import { t } from "../kit/i18n.svelte";
   import { newId } from "../lib/format";
-  import { go, router } from "../lib/route.svelte";
+  import { go } from "../lib/route.svelte";
   import Chips from "../parts/Chips.svelte";
   import NumberField from "../parts/NumberField.svelte";
   import TagInput from "../parts/TagInput.svelte";
@@ -18,9 +18,8 @@
   function start(): GameFields {
     const existing = id ? session.read({ op: "game", id }) : null;
     if (existing) return structuredClone(existing.game.fields);
-    const shared = router.takeShared();
     return {
-      name: shared ? (session.read({ op: "nameShared", ...shared })?.name ?? "") : "",
+      name: "",
       status: status || "owned",
       minPlayers: 0,
       maxPlayers: 0,
@@ -37,6 +36,7 @@
       playsBefore: 0,
       forSale: false,
       bggRating: 0,
+      link: "",
     };
   }
 
@@ -51,11 +51,6 @@
     const high = Math.min(fields.maxPlayers || fields.minPlayers, MOST_COUNTS);
     return low && high >= low ? Array.from({ length: high - low + 1 }, (_, i) => low + i) : [];
   });
-
-  function nameIt(): void {
-    const named = session.read({ op: "nameShared", title: "", text: fields.name, url: "" });
-    if (named?.name) fields.name = named.name;
-  }
 
   function toggleBest(n: number): void {
     fields.bestPlayers = fields.bestPlayers.includes(n)
@@ -87,7 +82,7 @@
 <form class="form" onsubmit={save}>
   <label class="field">
     <span>{t("form.name")}</span>
-    <input bind:value={fields.name} onchange={nameIt} required autocomplete="off" />
+    <input bind:value={fields.name} required autocomplete="off" />
   </label>
 
   <div class="pair">
@@ -150,6 +145,11 @@
   </div>
 
   <NumberField label={t("form.bggRating")} bind:value={fields.bggRating} max={10} step={0.1} />
+
+  <label class="field">
+    <span>{t("form.link")}</span>
+    <input bind:value={fields.link} inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" />
+  </label>
 
   <label class="check">
     <input type="checkbox" bind:checked={fields.forSale} />

@@ -39,7 +39,7 @@ pub fn declarations() -> String {
     seen.visit::<wire::Exported>();
     seen.visit::<wire::Restored>();
     seen.visit::<wire::QrPicture>();
-    seen.visit::<wire::Named>();
+    seen.visit::<wire::Wished>();
     seen.visit::<wire::Tagged>();
     seen.visit::<wire::Stored>();
     seen.visit::<wire::SharePlan>();

@@ -22,13 +22,13 @@ export interface Answers {
   saveGame: W.Saved;
   deleteGame: W.Saved;
   buyGame: W.Saved;
+  wish: W.Wished;
   logPlay: W.Saved;
   deletePlay: W.Saved;
   tonight: W.Tonight;
   export: W.Exported;
   restore: W.Restored;
   qrCode: W.QrPicture;
-  nameShared: W.Named;
   shareImage: W.Tagged;
   shareStore: W.Stored;
   sharePlan: W.SharePlan;

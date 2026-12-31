@@ -238,19 +238,25 @@ test("coverage is an analysis on the collection", async ({ page }) => {
   await expect(page.locator(".gaps").getByRole("link", { name: "Patchwork" })).toBeVisible();
 });
 
-test("a link shared to the app opens the wishlist form with the game named", async ({ page }) => {
+const WINGSPAN = "https://boardgamegeek.com/boardgame/266192/wingspan";
+
+test("a link shared to the app is added to the wishlist once, with its link", async ({ page }) => {
   const manifest = (await (await page.request.get("/manifest.webmanifest")).json()) as {
     share_target: { action: string; method: string; params: Record<string, string> };
   };
   expect(manifest.share_target).toEqual({ action: "./", method: "GET", params: { title: "title", text: "text", url: "url" } });
-  const shared = new URLSearchParams({ text: "https://boardgamegeek.com/boardgame/266192/wingspan" });
+  const shared = new URLSearchParams({ text: WINGSPAN });
   await page.goto(`/?${shared}`);
-  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Wingspan");
-  await expect(page).toHaveURL(/\/#\/new\/wishlist$/);
-  await page.getByRole("button", { name: "Save game" }).click();
-  await expect(page.getByRole("heading", { name: "Wingspan", level: 1 })).toBeVisible();
-  await page.goto("/#/wishlist");
-  await expect(page.getByRole("link", { name: /Wingspan/ })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("Wingspan added to the wishlist");
+  await expect(page).toHaveURL(/\/#\/wishlist$/);
+  await expect(page.getByText("1 wanted")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("1 wanted")).toBeVisible();
+  await page.goto(`/?${new URLSearchParams({ title: "Wingspan | Board Game | BoardGameGeek", text: `${WINGSPAN}/credits` })}`);
+  await expect(page.getByRole("status")).toHaveText("Wingspan is already listed");
+  await expect(page.getByText("1 wanted")).toBeVisible();
+  await page.getByRole("link", { name: /Wingspan/ }).click();
+  await expect(page.getByRole("link", { name: "Open on BoardGameGeek" })).toHaveAttribute("href", WINGSPAN);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Your shelf is empty" })).toBeVisible();
 });
@@ -261,16 +267,43 @@ test("a shared page title names the game as the page does", async ({ page }) => 
     text: "https://boardgamegeek.com/boardgameexpansion/172505/istanbul-mocha-baksheesh",
   });
   await page.goto(`/?${shared}`);
-  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Istanbul: Mocha & Baksheesh");
+  await expect(page.getByRole("link", { name: /Istanbul: Mocha & Baksheesh/ })).toBeVisible();
 });
 
-test("a link pasted as the name becomes the game's name", async ({ page }) => {
-  await page.goto("/#/new/wishlist");
-  const name = page.getByLabel("Name", { exact: true });
-  await name.fill("https://boardgamegeek.com/boardgame/420087/a-wild-venture");
-  await name.blur();
-  await expect(name).toHaveValue("A Wild Venture");
-  await name.fill("Forest Shuffle");
-  await name.blur();
-  await expect(name).toHaveValue("Forest Shuffle");
+test("a copied link is added to the wishlist with one tap", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/#/wishlist");
+  await page.getByRole("button", { name: "Add link" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Paste the link here.");
+  await expect(page.getByLabel("Add from a link")).toBeFocused();
+  await page.evaluate((link) => navigator.clipboard.writeText(link), WINGSPAN);
+  await page.getByRole("button", { name: "Add link" }).click();
+  await expect(page.getByRole("status")).toHaveText("Wingspan added to the wishlist");
+  await expect(page.getByText("1 wanted")).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await page.evaluate((link) => navigator.clipboard.writeText(link), "https://boardgamegeek.com/boardgame/420087/a-wild-venture");
+  await page.getByLabel("Add from a link").focus();
+  await page.keyboard.press("ControlOrMeta+V");
+  await expect(page.getByRole("link", { name: /A Wild Venture/ })).toBeVisible();
+  await expect(page.getByLabel("Add from a link")).toHaveValue("");
+  await expect(page.getByText("2 wanted")).toBeVisible();
+});
+
+test("a link that is not to a game is refused in words", async ({ page }) => {
+  await page.goto("/#/wishlist");
+  await page.getByLabel("Add from a link").fill("https://example.org/some/page");
+  await page.getByRole("button", { name: "Add link" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Paste a BoardGameGeek link.");
+  await expect(page.getByRole("heading", { name: "The wishlist is empty" })).toBeVisible();
+  await page.goto("/#/new");
+  await page.getByLabel("Name", { exact: true }).fill("Azul");
+  await page.getByLabel("BoardGameGeek link").fill("https://example.org/azul");
+  await page.getByRole("button", { name: "Save game" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Paste a BoardGameGeek link.");
+  await page.getByLabel("BoardGameGeek link").fill("https://www.boardgamegeek.com/boardgame/230802/azul/ratings");
+  await page.getByRole("button", { name: "Save game" }).click();
+  await expect(page.getByRole("link", { name: "Open on BoardGameGeek" })).toHaveAttribute(
+    "href",
+    "https://boardgamegeek.com/boardgame/230802/azul",
+  );
 });

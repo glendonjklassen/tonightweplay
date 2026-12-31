@@ -10,8 +10,8 @@ use crate::tonight;
 use crate::view;
 use crate::vocab;
 use crate::wire::{
-    Answer, Catalog, Exported, Named, Request, Restored, Saved, Tagged, ThemeList, Vocab, WireError, WireLanguage,
-    WireTerm, WireTheme,
+    Answer, Catalog, Exported, Request, Restored, Saved, Tagged, ThemeList, Vocab, WireError, WireLanguage, WireTerm,
+    WireTheme, Wished,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -95,6 +95,10 @@ pub fn clean_game(mut fields: GameFields) -> Result<GameFields, Fault> {
     fields.best_players.sort_unstable();
     fields.best_players.dedup();
     fields.subcategories = clean_tags(fields.subcategories);
+    fields.link = match fields.link.trim() {
+        "" => String::new(),
+        typed => link::canonical(typed).ok_or(Fault::Invalid("link"))?,
+    };
     Ok(fields)
 }
 
@@ -204,6 +208,25 @@ impl Engine {
         Ok(Saved { id })
     }
 
+    fn wish(&mut self, id: String, title: &str, text: &str, url: &str, now: i64) -> Result<Wished, Fault> {
+        if id.is_empty() {
+            return Err(Fault::BadRequest);
+        }
+        let found = [url, text].into_iter().find_map(link::canonical).unwrap_or_default();
+        if let Some(game) = self.shelf.games.iter().find(|g| link::same(&g.fields.link, &found)) {
+            return Ok(Wished { id: game.id.clone(), name: game.fields.name.clone(), added: false });
+        }
+        let name = link::name(title, text, url);
+        if name.is_empty() {
+            return Err(Fault::Invalid("link"));
+        }
+        let status = vocab::WISHLIST_STATUS.to_string();
+        let fields = clean_game(GameFields { name, status, link: found, ..GameFields::default() })?;
+        let name = fields.name.clone();
+        self.shelf.games.push(Game { id: id.clone(), fields, added: now, edited: now, ..Game::default() });
+        Ok(Wished { id, name, added: true })
+    }
+
     fn log_play(&mut self, id: String, game_id: String, now: i64) -> Result<Saved, Fault> {
         if id.is_empty() || self.shelf.plays.iter().any(|p| p.id == id) {
             return Err(Fault::BadRequest);
@@ -262,15 +285,13 @@ impl Engine {
             Request::SaveGame { id, fields, now } => self.save_game(id, fields, now).map(Answer::Saved),
             Request::DeleteGame { id, now } => self.delete_game(id, now).map(Answer::Saved),
             Request::BuyGame { id, now } => self.buy_game(id, now).map(Answer::Saved),
+            Request::Wish { id, title, text, url, now } => self.wish(id, &title, &text, &url, now).map(Answer::Wished),
             Request::LogPlay { id, game_id, now } => self.log_play(id, game_id, now).map(Answer::Saved),
             Request::DeletePlay { id, now } => self.delete_play(id, now).map(Answer::Saved),
             Request::Tonight { ask } => Ok(Answer::Tonight(tonight::picks(&self.shelf, &ask))),
             Request::Export => self.export().map(Answer::Exported),
             Request::Restore { doc, mode } => self.restore(&doc, &mode).map(Answer::Restored),
             Request::QrCode { text } => share::qr(&text).map(Answer::QrPicture),
-            Request::NameShared { title, text, url } => {
-                Ok(Answer::Named(Named { name: link::name(&title, &text, &url) }))
-            }
             Request::ShareImage { image } => share::tagged(&image).map(|tag| Answer::Tagged(Tagged { tag })),
             Request::ShareStore { stored, incoming, now } => share::store(&stored, &incoming, now).map(Answer::Stored),
             Request::SharePlan { remote } => share::plan(&self.shelf, &remote).map(Answer::SharePlan),

@@ -97,6 +97,11 @@
     {#if fields.subcategories.length}
       <p><span class="faded">{t("form.subcategories")}:</span> {fields.subcategories.join(", ")}</p>
     {/if}
+    {#if detail.link}
+      <p>
+        <a href={detail.link} target="_blank" rel="noopener noreferrer">{t("game.link", { site: t(`site.${detail.site}`) })}</a>
+      </p>
+    {/if}
   </section>
 
   <header class="bar">

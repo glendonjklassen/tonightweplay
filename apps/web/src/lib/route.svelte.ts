@@ -14,7 +14,7 @@ function arrive(): Shared | null {
   const query = new URLSearchParams(location.search);
   const shared = { title: query.get("title") ?? "", text: query.get("text") ?? "", url: query.get("url") ?? "" };
   if (!shared.title && !shared.text && !shared.url) return null;
-  history.replaceState(null, "", `${location.pathname}#/new/wishlist`);
+  history.replaceState(null, "", `${location.pathname}#/wishlist`);
   return shared;
 }
 
