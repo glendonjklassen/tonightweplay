@@ -1,12 +1,13 @@
 use crate::engine::{self, Engine, Fault};
 use crate::i18n::catalogue;
+use crate::link;
 use crate::model::{GameFields, Shelf, FORMAT};
 use crate::share;
 use crate::theme::{SURFACE_ROLES, TEXT_ROLES, THEMES};
 use crate::tonight::DAY_MS;
 use crate::view::ORDERS;
 use crate::vocab;
-use crate::wire::{Answer, Ask, Filter, Request, Restored, ShareMerged, ShelfView, Stored, Tagged, Tonight};
+use crate::wire::{Answer, Ask, Filter, Named, Request, Restored, ShareMerged, ShelfView, Stored, Tagged, Tonight};
 
 fn game(name: &str) -> GameFields {
     GameFields { name: name.to_string(), min_players: 2, max_players: 4, ..GameFields::default() }
@@ -694,4 +695,41 @@ fn a_link_is_drawn_as_a_qr_code() {
     assert_eq!(short.quiet, share::QR_QUIET);
     assert_ne!(short.path, draw("https://example.org/#/join/abd").expect("another link is drawn").path);
     assert_eq!(draw(&"a".repeat(5000)).expect_err("too long to draw"), Fault::Invalid("text"));
+}
+
+#[test]
+fn a_shared_link_names_the_game() {
+    let page = "https://boardgamegeek.com/boardgame/266192/wingspan";
+    assert_eq!(link::name("", page, ""), "Wingspan");
+    assert_eq!(
+        link::name("", "", "https://www.boardgamegeek.com/boardgame/420087/a-wild-venture?ref=1#stats"),
+        "A Wild Venture"
+    );
+    assert_eq!(link::name("", &format!("Look at this one\n{page}"), ""), "Wingspan");
+    assert_eq!(
+        link::name("", "https://boardgamegeek.com/boardgameexpansion/172505/istanbul-mocha-baksheesh/credits", ""),
+        "Istanbul Mocha Baksheesh"
+    );
+    assert_eq!(
+        link::name("Istanbul: Mocha & Baksheesh | Board Game | BoardGameGeek", page, ""),
+        "Istanbul: Mocha & Baksheesh"
+    );
+    assert_eq!(link::name(page, page, page), "Wingspan");
+    assert_eq!(link::name("", "  Forest   Shuffle \n second line", ""), "Forest Shuffle");
+    assert_eq!(link::name("", "https://boardgamegeek.com/boardgame/266192", ""), "");
+    assert_eq!(link::name("", "https://example.org/boardgame/266192/wingspan", ""), "");
+    assert_eq!(link::name("", "https://boardgamegeek.com/boardgame/266192/%3Cb%3E", ""), "");
+    assert_eq!(link::name("", "", ""), "");
+    assert_eq!(link::name("", &"a".repeat(200), "").chars().count(), share::LONGEST_NAME);
+}
+
+#[test]
+fn naming_a_shared_link_is_an_op() {
+    let mut engine = Engine::open(b"").expect("an empty shelf opens");
+    let asked = Request::NameShared {
+        title: String::new(),
+        text: "https://boardgamegeek.com/boardgame/266192/wingspan".to_string(),
+        url: String::new(),
+    };
+    assert_eq!(engine.handle(asked), Ok(Answer::Named(Named { name: "Wingspan".to_string() })));
 }

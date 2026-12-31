@@ -28,6 +28,7 @@ export interface Answers {
   export: W.Exported;
   restore: W.Restored;
   qrCode: W.QrPicture;
+  nameShared: W.Named;
   shareImage: W.Tagged;
   shareStore: W.Stored;
   sharePlan: W.SharePlan;

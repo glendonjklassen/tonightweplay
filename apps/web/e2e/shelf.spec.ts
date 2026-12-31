@@ -237,3 +237,40 @@ test("coverage is an analysis on the collection", async ({ page }) => {
   await page.getByRole("button", { name: "Shuffle" }).click();
   await expect(page.locator(".gaps").getByRole("link", { name: "Patchwork" })).toBeVisible();
 });
+
+test("a link shared to the app opens the wishlist form with the game named", async ({ page }) => {
+  const manifest = (await (await page.request.get("/manifest.webmanifest")).json()) as {
+    share_target: { action: string; method: string; params: Record<string, string> };
+  };
+  expect(manifest.share_target).toEqual({ action: "./", method: "GET", params: { title: "title", text: "text", url: "url" } });
+  const shared = new URLSearchParams({ text: "https://boardgamegeek.com/boardgame/266192/wingspan" });
+  await page.goto(`/?${shared}`);
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Wingspan");
+  await expect(page).toHaveURL(/\/#\/new\/wishlist$/);
+  await page.getByRole("button", { name: "Save game" }).click();
+  await expect(page.getByRole("heading", { name: "Wingspan", level: 1 })).toBeVisible();
+  await page.goto("/#/wishlist");
+  await expect(page.getByRole("link", { name: /Wingspan/ })).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Your shelf is empty" })).toBeVisible();
+});
+
+test("a shared page title names the game as the page does", async ({ page }) => {
+  const shared = new URLSearchParams({
+    title: "Istanbul: Mocha & Baksheesh | Board Game | BoardGameGeek",
+    text: "https://boardgamegeek.com/boardgameexpansion/172505/istanbul-mocha-baksheesh",
+  });
+  await page.goto(`/?${shared}`);
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Istanbul: Mocha & Baksheesh");
+});
+
+test("a link pasted as the name becomes the game's name", async ({ page }) => {
+  await page.goto("/#/new/wishlist");
+  const name = page.getByLabel("Name", { exact: true });
+  await name.fill("https://boardgamegeek.com/boardgame/420087/a-wild-venture");
+  await name.blur();
+  await expect(name).toHaveValue("A Wild Venture");
+  await name.fill("Forest Shuffle");
+  await name.blur();
+  await expect(name).toHaveValue("Forest Shuffle");
+});

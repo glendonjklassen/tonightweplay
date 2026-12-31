@@ -14,5 +14,8 @@
     "@cloudflare/workers-types": "^4.20250101.0",
     "typescript": "^5.7.2",
     "wrangler": "^4.0.0"
+  },
+  "overrides": {
+    "ws": "^8.23.4"
   }
 }

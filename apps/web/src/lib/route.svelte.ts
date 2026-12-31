@@ -8,6 +8,16 @@ export type Route =
   | { screen: "join"; id: string }
   | { screen: "view"; id: string };
 
+export type Shared = { title: string; text: string; url: string };
+
+function arrive(): Shared | null {
+  const query = new URLSearchParams(location.search);
+  const shared = { title: query.get("title") ?? "", text: query.get("text") ?? "", url: query.get("url") ?? "" };
+  if (!shared.title && !shared.text && !shared.url) return null;
+  history.replaceState(null, "", `${location.pathname}#/new/wishlist`);
+  return shared;
+}
+
 function parse(hash: string): Route {
   const [head = "", id = ""] = hash
     .replace(/^#\/?/, "")
@@ -20,6 +30,7 @@ function parse(hash: string): Route {
 }
 
 class Router {
+  #shared = arrive();
   at = $state.raw<Route>(parse(location.hash));
 
   constructor() {
@@ -27,6 +38,12 @@ class Router {
       this.at = parse(location.hash);
       scrollTo(0, 0);
     });
+  }
+
+  takeShared(): Shared | null {
+    const shared = this.#shared;
+    this.#shared = null;
+    return shared;
   }
 }
 
