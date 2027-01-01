@@ -692,6 +692,23 @@ input[type="checkbox"] {
   gap: 6px;
 }
 
+.wish.fresh .card {
+  animation: arrive 1.8s ease-out;
+}
+
+@keyframes arrive {
+  from {
+    box-shadow: 0 0 0 3px var(--accent);
+  }
+  to {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+
+.quick input[aria-busy="true"] {
+  color: var(--faded);
+}
+
 .viewing {
   display: flex;
   align-items: center;

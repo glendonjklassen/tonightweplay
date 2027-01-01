@@ -289,6 +289,35 @@ test("a copied link is added to the wishlist with one tap", async ({ page, conte
   await expect(page.getByText("2 wanted")).toBeVisible();
 });
 
+test("a pasted link shows in the box, then lands on top of the wishlist", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/#/wishlist");
+  const box = page.getByLabel("Add from a link");
+  const wishes = page.locator(".games .game-name");
+  for (const link of [WINGSPAN, "https://boardgamegeek.com/boardgame/420087/a-wild-venture"]) {
+    await box.fill(link);
+    await page.getByRole("button", { name: "Add link" }).click();
+  }
+  await expect(wishes).toHaveText(["A Wild Venture", "Wingspan"]);
+  await page.evaluate((link) => navigator.clipboard.writeText(link), "https://boardgamegeek.com/boardgame/13/catan");
+  await box.focus();
+  await page.evaluate(() => {
+    const input = document.querySelector<HTMLInputElement>(".quick input");
+    input?.addEventListener("paste", () => queueMicrotask(() => input.setAttribute("data-landed", input.value)));
+  });
+  await page.keyboard.press("ControlOrMeta+V");
+  await expect(wishes).toHaveText(["Catan", "A Wild Venture", "Wingspan"]);
+  await expect(box).toHaveAttribute("data-landed", "https://boardgamegeek.com/boardgame/13/catan");
+  await expect(box).toHaveValue("");
+  await expect(box).not.toBeFocused();
+  await expect(page.locator(".wish.fresh .game-name")).toHaveText("Catan");
+  await box.fill(`${WINGSPAN}/credits`);
+  await page.getByRole("button", { name: "Add link" }).click();
+  await expect(page.getByRole("status")).toHaveText("Wingspan is already listed");
+  await expect(page.locator(".wish.fresh .game-name")).toHaveText("Wingspan");
+  await expect(wishes).toHaveText(["Catan", "A Wild Venture", "Wingspan"]);
+});
+
 test("a link that is not to a game is refused in words", async ({ page }) => {
   await page.goto("/#/wishlist");
   await page.getByLabel("Add from a link").fill("https://example.org/some/page");

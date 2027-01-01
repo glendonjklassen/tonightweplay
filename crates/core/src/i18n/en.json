@@ -268,6 +268,7 @@
   "wishlist.link": "Add from a link",
   "wishlist.link.add": "Add link",
   "wishlist.link.added": "{name} added to the wishlist",
+  "wishlist.link.hint": "boardgamegeek.com/boardgame/…",
   "wishlist.link.paste": "Paste the link here.",
   "wishlist.link.there": "{name} is already listed",
   "wishlist.title": "Wishlist"
