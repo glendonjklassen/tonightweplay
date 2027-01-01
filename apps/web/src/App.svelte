@@ -6,7 +6,7 @@
   import { today } from "./lib/format";
   import { session } from "./state/session.svelte";
   import { share } from "./state/share.svelte";
-  import { wish } from "./state/wish";
+  import { wish } from "./state/wish.svelte";
   import GameForm from "./screens/GameForm.svelte";
   import GameScreen from "./screens/GameScreen.svelte";
   import JoinScreen from "./screens/JoinScreen.svelte";

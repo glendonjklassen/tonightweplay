@@ -67,6 +67,11 @@ lives. `../plumbline` is the project these conventions come from.
   into the box adds without a second tap. The core names the game
   (`core::link`): the shared page's title up to its first ` | `, or the slug
   of the link. A link to a game that is already listed adds nothing.
+- The Wishlist lists the newest wish first (the `added` sort), so a game
+  lands under the box it was added from. The box shows a pasted link for a
+  moment (`LANDING_MS`) before it becomes a game, then gives up the focus so
+  the keyboard closes. The game a link named, new or already listed, is
+  scrolled to and ringed (`latest`, `state/wish.svelte.ts`).
 - A game's `link` is empty or a link to a site in `SITES`, stored as
   `https://<host>/<kind>/<id>/<slug>`; anything else is refused. The game's
   page draws only the link the core gives back, so a restored file cannot
